@@ -51,6 +51,19 @@ uv run scripts/export.py Mjlab-Velocity-Flat-Wonderduck \
 导出的 ONNX 模型包含训练得到的观测归一化器。回放、续训与导出时，
 请使用与检查点对应的任务 ID。
 
+### ONNX 网页回放
+
+```bash
+uv run replay-policy stand /path/to/standing.onnx
+```
+
+回放在 CPU 上运行，使用当前分支的 WonderDuck 模型。浏览器打开
+`http://127.0.0.1:8765`。选择起始姿态并点击 **Reset** 可以尝试起身恢复。
+行走任务有速度滑块，坐站、拾取、踢球各有触发按钮。
+
+任务类型支持 `velocity`、`stand`、`velstand`、`sitstand`、`ground-pick`、
+`ball-kick-left` 和 `ball-kick-right`。用 `--port` 可以更换端口。
+
 ## WonderDuck 任务
 
 | 任务 ID | 行为 |

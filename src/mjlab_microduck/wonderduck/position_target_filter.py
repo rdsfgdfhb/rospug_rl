@@ -7,10 +7,7 @@ import torch
 from mjlab.envs.mdp.actions import JointPositionAction, JointPositionActionCfg
 
 
-def quantize_position_targets(targets, *, floor, clamp):
-    """Convert array goals through HX counts using the supplied array operations."""
-    counts = clamp(floor(4096 * (math.pi - targets) / math.tau + .5), 0, 4095)
-    return math.pi - counts * math.tau / 4096
+from .position_targets import quantize_position_targets
 
 
 class FilteredJointPositionAction(JointPositionAction):
