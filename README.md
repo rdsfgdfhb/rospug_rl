@@ -80,3 +80,10 @@ The code is licensed under Apache 2.0. [LICENSE](LICENSE)
 
 The model files listed in the model license are licensed under
 CC BY-NC-SA 4.0. [LICENSE-MODELS.md](LICENSE-MODELS.md)
+
+## Acknowledgments
+
+- [MicroDuck](https://github.com/pollen-robotics/microduck)
+- [MjLab](https://github.com/mujocolab/mjlab)
+- [MuJoCo](https://mujoco.org/)
+- [BAM](https://github.com/Rhoban/bam)

@@ -76,3 +76,10 @@ uv run scripts/export.py Mjlab-Velocity-Flat-Wonderduck \
 代码采用 Apache 2.0 许可证。[LICENSE](LICENSE)
 
 模型许可文件列出的模型采用 CC BY-NC-SA 4.0 许可证。[LICENSE-MODELS.md](LICENSE-MODELS.md)
+
+## 致谢
+
+- [MicroDuck](https://github.com/pollen-robotics/microduck)
+- [MjLab](https://github.com/mujocolab/mjlab)
+- [MuJoCo](https://mujoco.org/)
+- [BAM](https://github.com/Rhoban/bam)
