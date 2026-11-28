@@ -53,11 +53,14 @@ uv run scripts/export.py Mjlab-Velocity-Flat-Wonderduck \
 
 ### ONNX 网页回放
 
+[当前仓库推理效果展示](https://wonderrl.hiwonder.com.cn/WonderDuck/Simulator/)
+
 ```bash
 uv run scripts/replay_policy.py stand /path/to/standing.onnx
 ```
 
-回放在 CPU 上运行，使用 WonderDuck 网页仿真器。网页默认监听所有网络接口。
+回放在 CPU 上运行。网页默认渲染 v22 的精细外观，切换到碰撞视图可查看仿真使用的网格。
+网页默认监听所有网络接口。
 本机可打开 `http://localhost:8765`，局域网内的其他设备可打开
 `http://<回放机器的局域网IP>:8765`。网页提供仿真速度和施力控制。
 起身任务还可选择直立、俯卧、仰卧或侧卧开局。

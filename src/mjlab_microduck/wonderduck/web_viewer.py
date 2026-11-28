@@ -19,7 +19,6 @@ from websockets.http11 import Response
 from websockets.sync.server import serve
 
 from .head_commands import HeadPoseCommand
-from .robot.resources import ROBOT_DIRECTORY
 from .simulation_force import ForceCommand, GrabCommand
 from .web_kinematics import bind_model_kinematics
 
@@ -190,6 +189,7 @@ def collision_mesh_categories(model: mujoco.MjModel) -> dict[str, str]:
 
 
 STATIC_ROOT = Path(__file__).with_name("web") / "static"
+REPLAY_DISPLAY_DIR = STATIC_ROOT.parent / "display"
 MIME_TYPES = {
     ".html": "text/html; charset=utf-8",
     ".css": "text/css; charset=utf-8",
@@ -208,7 +208,7 @@ class WebViewerServer:
     """Run the original browser controls against one branch-local robot."""
 
     def __init__(self, model, host, port, motion_limits, head_controls, *,
-                 recovery_poses=False, task_key=None, display_dir=ROBOT_DIRECTORY / "display"):
+                 recovery_poses=False, task_key=None, display_dir=REPLAY_DISPLAY_DIR):
         self.host = host
         self.port = port
         self._commands = queue.SimpleQueue()

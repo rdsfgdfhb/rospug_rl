@@ -56,11 +56,15 @@ that matches your checkpoint when replaying, resuming, or exporting it.
 
 ### Browser replay for ONNX
 
+[Inference demo for this repository](https://wonderrl.hiwonder.com.cn/WonderDuck/Simulator/)
+
 ```bash
 uv run scripts/replay_policy.py stand /path/to/standing.onnx
 ```
 
-Replay uses the WonderDuck browser simulator on the CPU. Open
+Replay uses the WonderDuck browser simulator on the CPU. The viewer renders
+the detailed v22 appearance and shows the simulation mesh in collision mode.
+Open
 `http://localhost:8765` on the replay machine or
 `http://<replay-machine-IP>:8765` from another device on the LAN.
 The viewer offers simulation speed and force controls.
