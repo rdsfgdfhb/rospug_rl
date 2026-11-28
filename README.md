@@ -60,7 +60,6 @@ that matches your checkpoint when replaying, resuming, or exporting it.
 | Task ID | Behavior |
 | --- | --- |
 | `Mjlab-Velocity-Flat-Wonderduck` | Track walking velocity and head-pose commands on flat terrain |
-| `Mjlab-VelStand-Rough-Wonderduck` | Walk and recover from falls on rough terrain |
 | `Mjlab-StandUp-Flat-Wonderduck` | Rise from the ground and stabilize in a standing pose |
 | `Mjlab-SitStand-Flat-Wonderduck` | Transition between sitting and standing on command |
 | `Mjlab-GroundPick-Flat-Wonderduck` | Lower the beak to the ground and return to standing |
@@ -75,12 +74,6 @@ that matches your checkpoint when replaying, resuming, or exporting it.
   [WonderDuck robot assets](src/mjlab_microduck/wonderduck/robot/wonderduck/)
 - WonderDuck's fitted BAM actuator model.
   [Actuator implementation](src/mjlab_microduck/wonderduck/actuator/)
-- Unit and regression tests for task configurations and training behavior.
-  [Tests](tests/)
-
-```bash
-uv run --with pytest pytest tests/
-```
 
 ## License
 

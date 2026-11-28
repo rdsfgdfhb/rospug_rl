@@ -57,7 +57,6 @@ uv run scripts/export.py Mjlab-Velocity-Flat-Wonderduck \
 | 任务 ID | 行为 |
 | --- | --- |
 | `Mjlab-Velocity-Flat-Wonderduck` | 在平地行走并跟踪速度与头部姿态指令 |
-| `Mjlab-VelStand-Rough-Wonderduck` | 在不平地形上行走并在跌倒后恢复 |
 | `Mjlab-StandUp-Flat-Wonderduck` | 从地面起身并稳定站立 |
 | `Mjlab-SitStand-Flat-Wonderduck` | 按指令在坐姿和站姿之间切换 |
 | `Mjlab-GroundPick-Flat-Wonderduck` | 低头使喙接触地面，随后恢复站姿 |
@@ -72,12 +71,6 @@ uv run scripts/export.py Mjlab-Velocity-Flat-Wonderduck \
   [机器人资源](src/mjlab_microduck/wonderduck/robot/wonderduck/)
 - WonderDuck 的 BAM 执行器模型。
   [执行器实现](src/mjlab_microduck/wonderduck/actuator/)
-- 任务配置与训练行为的单元测试和回归测试。
-  [测试目录](tests/)
-
-```bash
-uv run --with pytest pytest tests/
-```
 
 ## 许可证
 
