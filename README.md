@@ -60,12 +60,14 @@ that matches your checkpoint when replaying, resuming, or exporting it.
 uv run scripts/replay_policy.py stand /path/to/standing.onnx
 ```
 
-Replay runs on the CPU with the WonderDuck model in this checkout. The
-viewer listens on all interfaces by default. Open `http://localhost:8765`
-on the replay machine or `http://<replay-machine-IP>:8765` from another
-device on the LAN. Choose a starting pose and click **Reset** to try fall
-recovery. Walking tasks have velocity sliders, and sit/stand, ground pick,
-and kicks each have a trigger button.
+Replay uses the WonderDuck browser simulator on the CPU. Open
+`http://localhost:8765` on the replay machine or
+`http://<replay-machine-IP>:8765` from another device on the LAN.
+The viewer shows live telemetry and offers speed, head pose, and force controls.
+Recovery tasks also offer upright, prone, supine, and side starting poses.
+Use `--robot-dir /path/to/robot-assets` to replay with the robot revision
+used in training. The directory must contain its matching `mujoco/` and
+`display/` files.
 
 Task names are `velocity`, `stand`, `velstand`, `sitstand`, `ground-pick`,
 `ball-kick-left`, and `ball-kick-right`. Use `--port` to choose a different port.

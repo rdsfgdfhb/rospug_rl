@@ -15,8 +15,7 @@ license-files = ["LICENSE", "LICENSE-MODELS.md", "LICENSE-WONDERDUCK-MODELS.md"]
 requires-python = ">=3.12, <3.13"
 dependencies = [
     "mjlab==1.3.0",
-    "mjviser>=0.0.14,<0.1",
-    "viser>=1.0.30,<2",
+    "websockets>=15.0.1,<16",
     "warp-lang==1.12.0",
     # BAM distribution name is `better-actuator-models`; the import stays `bam`.
     "better-actuator-models",

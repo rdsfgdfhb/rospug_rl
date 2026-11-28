@@ -1,0 +1,20 @@
+body[data-viewer-mode="joint-limits"] .joint-editor { width: 380px; }
+body[data-viewer-mode="joint-limits"] #comparison-panels { right: 400px; }
+.limit-controls { display: grid; gap: 12px; font-size: 12px; flex: 1; min-height: 0; overflow-y: auto; }
+.limit-controls label { display: grid; gap: 6px; }
+.limit-controls input, .limit-controls select, .limit-controls button {
+  box-sizing: border-box; max-width: 100%; padding: 8px;
+  border: 1px solid #ccd3dc; border-radius: 6px; background: #fff; color: #243041;
+}
+.limit-controls input[type="range"] { width: 100%; padding: 0; accent-color: #31856a; }
+.limit-controls table { width: 100%; border-collapse: collapse; font-size: 10px; }
+.limit-controls th, .limit-controls td { padding: 6px 3px; border-bottom: 1px solid #d8dee7; text-align: left; }
+.limit-controls small { color: #556579; line-height: 1.5; }
+.limit-buttons { display: flex; gap: 5px; flex-wrap: wrap; }
+.limit-buttons button { cursor: pointer; }
+#limit-message { white-space: pre-wrap; overflow-wrap: anywhere; }
+#limit-message[data-error="true"] { color: #b42318; }
+@media (max-width: 900px) {
+  body[data-viewer-mode="joint-limits"] .joint-editor { width: 300px; max-height: 44dvh; }
+  body[data-viewer-mode="joint-limits"] #comparison-panels { right: 0; }
+}

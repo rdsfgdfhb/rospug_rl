@@ -1,0 +1,348 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#f2f3f4">
+    <title>Robot Simulator</title>
+    <link rel="stylesheet" href="/styles.css">
+    <style>
+      #precision-control label {
+        display: grid;
+        gap: 3px;
+        width: 82px;
+        color: var(--muted);
+        font-size: 10px;
+        white-space: nowrap;
+      }
+      #precision-control input {
+        width: 100%;
+        min-width: 0;
+        height: 28px;
+        padding: 4px;
+        border: 1px solid var(--line);
+        border-radius: 4px;
+        background: white;
+        color: var(--ink);
+        font: 12px ui-monospace, SFMono-Regular, Menlo, monospace;
+      }
+    </style>
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "/vendor/three.module.js",
+          "three/addons/": "/vendor/"
+        }
+      }
+    </script>
+    <script src="/vendor/lucide.min.js"></script>
+  </head>
+  <body>
+    <main id="simulator" aria-label="Robot simulator">
+      <canvas id="viewport"></canvas>
+
+      <header class="topbar">
+        <div class="brand">
+          <span class="brand-mark" aria-hidden="true"></span>
+          <strong>Robot Simulator</strong>
+        </div>
+        <div class="connection" id="connection" data-state="connecting">
+          <span class="status-dot" aria-hidden="true"></span>
+          <span id="connection-label">连接中</span>
+        </div>
+      </header>
+
+      <section class="telemetry" aria-label="Simulation status">
+        <div><span>策略</span><strong id="policy">--</strong></div>
+        <div><span>指令</span><strong id="command">0.00 / 0.00 / 0.00</strong></div>
+        <div><span>机体速度</span><strong id="body-velocity">前 +0.00 / 侧 +0.00 / 偏 +0.00</strong></div>
+        <div><span>躯干高度</span><strong id="trunk-height">-- mm</strong></div>
+        <div title="躯干姿态角：横滚 Roll / 俯仰 Pitch / 偏航 Yaw，单位为度"><span>姿态 RPY</span><strong id="rpy">R --° / P --° / Y --°</strong></div>
+        <div><span>IMU 角速度</span><strong id="imu-angular-velocity">X +0.00 / Y +0.00 / Z +0.00</strong></div>
+        <div><span>投影重力</span><strong id="projected-gravity">X +0.00 / Y +0.00 / Z -1.00</strong></div>
+        <div><span>实时率</span><strong id="runtime">-- / -- Hz</strong></div>
+        <div><span>碰撞显示</span><strong id="collision-display" title="切换到碰撞视图可按实际接触规则查看彩色分类。">完整外观</strong></div>
+        <div><span>扰动</span><strong id="force-status">未施力 · 箭头为预览</strong></div>
+      </section>
+
+      <div class="loading" id="loading" role="status">正在加载模型</div>
+
+      <details class="joint-editor" id="joint-editor" hidden open>
+        <summary>关节控制 <span>实机编码器目标</span></summary>
+        <div class="joint-editor-body">
+          <div id="joint-controls"></div>
+          <form id="save-pose-form" class="save-pose-form">
+            <input id="pose-name" type="text" maxlength="48" placeholder="姿态名称" aria-label="新姿态名称" required>
+            <button type="submit" class="icon-button" title="保存当前全部关节目标" aria-label="添加姿态">
+              <i data-lucide="plus"></i><span>添加</span>
+            </button>
+          </form>
+          <output id="pose-message" role="status">添加保存当前关节目标；嘴部固定。</output>
+        </div>
+      </details>
+
+      <details class="joint-editor" id="head-command-panel" hidden open>
+        <summary>头部摆动 <span>当前模型目标 · °</span></summary>
+        <div class="joint-editor-body">
+          <div id="head-command-controls"></div>
+          <button type="button" id="head-command-home">头部 HOME</button>
+          <output id="head-command-message" role="status">拖动滑杆，测试策略跟随头部目标</output>
+        </div>
+      </details>
+
+      <nav class="controls" aria-label="Simulation controls">
+        <section class="control-group" id="motion-control" aria-label="移动">
+          <h2>移动</h2>
+          <div class="control-items">
+            <button class="icon-button up" data-command="up" title="前进" aria-label="前进">
+              <i data-lucide="arrow-up"></i>
+              <span>前进</span>
+            </button>
+            <button class="icon-button left" data-command="left" title="向左" aria-label="向左">
+              <i data-lucide="arrow-left"></i>
+              <span>左移</span>
+            </button>
+            <button class="icon-button stop" data-command="clear_motion" title="清零前进、横移与转向指令，保留当前姿态和策略运行" aria-label="指令清零">
+              <i data-lucide="square"></i>
+              <span>指令清零</span>
+            </button>
+            <button class="icon-button right" data-command="right" title="向右" aria-label="向右">
+              <i data-lucide="arrow-right"></i>
+              <span>右移</span>
+            </button>
+            <button class="icon-button down" data-command="down" title="后退" aria-label="后退">
+              <i data-lucide="arrow-down"></i>
+              <span>后退</span>
+            </button>
+            <button class="icon-button" data-command="a" title="左转" aria-label="左转">
+              <i data-lucide="rotate-ccw"></i>
+              <span>左转</span>
+            </button>
+            <button class="icon-button" data-command="e" title="右转" aria-label="右转">
+              <i data-lucide="rotate-cw"></i>
+              <span>右转</span>
+            </button>
+          </div>
+          <label class="release-stop"><input id="release-stop" type="checkbox"> 松开平滑停止</label>
+        </section>
+
+        <section class="control-group" id="motion-limits-control" aria-label="速度上限">
+          <h2>速度上限</h2>
+          <form id="motion-form" class="control-items">
+            <label>前后（m/s）<input id="motion-vx" type="number" min="0" step="any" value="0" title="前进和后退的目标速度上限" disabled required></label>
+            <label>横移（m/s）<input id="motion-vy" type="number" min="0" step="any" value="0" title="左移和右移的目标速度上限" disabled required></label>
+            <label>转向（rad/s）<input id="motion-yaw" type="number" min="0" step="any" value="0" title="左转和右转的目标角速度上限" disabled required></label>
+            <button type="submit" class="icon-button" title="应用速度上限；仅修改设置不会起步，Enter 同样生效" aria-label="应用速度上限">
+              <i data-lucide="check"></i><span>应用</span>
+            </button>
+          </form>
+          <output id="motion-status" class="control-hint" role="status">修改后应用 · 按方向键行走</output>
+        </section>
+
+        <section class="control-group" id="precision-control" aria-label="Precision 微位移" hidden>
+          <h2>Precision 微位移 · <span id="precision-phase">空闲</span></h2>
+          <div class="control-items">
+            <label>距离步长（mm）<input id="precision-distance" type="number" step="any" value="10" required></label>
+            <label>角度步长（°）<input id="precision-angle" type="number" step="any" value="5" required></label>
+            <button type="button" class="icon-button" data-precision-axis="x" data-precision-sign="1" disabled>
+              <i data-lucide="arrow-up"></i><span>前进</span>
+            </button>
+            <button type="button" class="icon-button" data-precision-axis="x" data-precision-sign="-1" disabled>
+              <i data-lucide="arrow-down"></i><span>后退</span>
+            </button>
+            <button type="button" class="icon-button" data-precision-axis="y" data-precision-sign="1" disabled>
+              <i data-lucide="arrow-left"></i><span>左移</span>
+            </button>
+            <button type="button" class="icon-button" data-precision-axis="y" data-precision-sign="-1" disabled>
+              <i data-lucide="arrow-right"></i><span>右移</span>
+            </button>
+            <button type="button" class="icon-button" data-precision-axis="yaw" data-precision-sign="1" disabled>
+              <i data-lucide="rotate-ccw"></i><span>左转</span>
+            </button>
+            <button type="button" class="icon-button" data-precision-axis="yaw" data-precision-sign="-1" disabled>
+              <i data-lucide="rotate-cw"></i><span>右转</span>
+            </button>
+            <button type="button" class="icon-button" id="precision-cancel" data-command="clear_motion" title="取消微动，回到教师零命令" disabled>
+              <i data-lucide="square"></i><span>取消微动</span>
+            </button>
+          </div>
+          <div class="control-hint">单次：教师站稳 0.8s → 学生命令 0.5s → 学生收步 1.3s → 教师接管 0.5s</div>
+          <div class="control-hint">目标 <output id="precision-target">--</output></div>
+          <div class="control-hint">实际 <output id="precision-moved">--</output></div>
+          <div class="control-hint">误差 <output id="precision-error">--</output></div>
+          <output id="precision-message" class="control-hint" role="status">等待微动状态</output>
+        </section>
+
+        <section class="control-group" id="hold-pose-control" aria-label="姿势" hidden>
+          <h2>姿势</h2>
+          <div class="control-items">
+            <button class="icon-button" data-command="pose_home" data-hold-pose="home" title="通过 BAM 保持 HOME 关节目标" aria-label="HOME" aria-pressed="false">
+              <i data-lucide="house"></i><span>HOME</span>
+            </button>
+            <button class="icon-button" data-command="pose_zero" data-hold-pose="zero" title="所有舵机目标为编码器 2048，对应关节角 0" aria-label="零位" aria-pressed="false">
+              <i data-lucide="align-vertical-justify-center"></i><span>零位</span>
+            </button>
+            <form id="run-pose-form" class="control-items">
+              <select id="saved-pose" aria-label="已保存姿态" disabled>
+                <option value="">暂无保存姿态</option>
+              </select>
+              <button type="submit" class="icon-button" id="run-pose" aria-label="运行姿态" disabled>
+                <i data-lucide="play"></i><span>运行</span>
+              </button>
+            </form>
+          </div>
+        </section>
+
+        <section class="control-group" aria-label="动作">
+          <h2>动作</h2>
+          <div class="control-items">
+            <button class="icon-button" data-command="t" title="启停策略" aria-label="启停策略">
+              <i data-lucide="circle-pause"></i>
+              <span>策略</span>
+            </button>
+            <button class="icon-button" data-command="g" title="触地拾取" aria-label="触地拾取">
+              <i data-lucide="move-down"></i>
+              <span>拾取</span>
+            </button>
+            <button class="icon-button" data-command="r" title="前滚翻（R）" aria-label="前滚翻">
+              <i data-lucide="rotate-cw"></i>
+              <span>前滚翻</span>
+            </button>
+            <button class="icon-button" data-command="i" title="翻滚至倒立并保持（I）" aria-label="倒立">
+              <i data-lucide="flip-vertical"></i>
+              <span>倒立</span>
+            </button>
+            <button class="icon-button" data-command="j" title="等待跳跃模型状态" aria-label="跳跃" disabled>
+              <i data-lucide="arrow-up-from-line"></i>
+              <span>跳跃</span>
+            </button>
+            <button class="icon-button" data-command="y" title="坐站切换" aria-label="坐站切换">
+              <i data-lucide="armchair"></i>
+              <span>坐站</span>
+            </button>
+            <button class="icon-button" data-command="k" title="未加载左脚踢球模型" aria-label="左脚踢球" disabled>
+              <i data-lucide="footprints"></i>
+              <span>左踢</span>
+            </button>
+            <button class="icon-button" data-command="l" title="未加载右脚踢球模型" aria-label="右脚踢球" disabled>
+              <i data-lucide="footprints"></i>
+              <span>右踢</span>
+            </button>
+            <button class="icon-button" data-command="reset" title="重置所有机器人、策略状态和扰动参数" aria-label="重置机器人及扰动参数">
+              <i data-lucide="rotate-ccw"></i>
+              <span>重置</span>
+            </button>
+          </div>
+        </section>
+
+        <section class="control-group" id="recovery-pose-control" aria-label="同步起始姿态" hidden>
+          <h2>起始姿态 · 同步</h2>
+          <div class="control-items">
+            <select id="recovery-pose" aria-label="选择两侧机器人的起始姿态" disabled>
+              <option value="reset_pose_home">HOME 站立</option>
+              <option value="reset_pose_face_down">俯卧</option>
+              <option value="reset_pose_face_up">仰卧</option>
+              <option value="reset_pose_left_side">左侧卧</option>
+              <option value="reset_pose_right_side">右侧卧</option>
+            </select>
+            <button type="button" class="icon-button" id="repeat-recovery-pose" title="同步回到所选起始姿态，保留暂停状态" disabled>
+              <i data-lucide="rotate-ccw"></i><span>重放</span>
+            </button>
+          </div>
+        </section>
+
+        <section class="control-group" id="single-leg-control" aria-label="单脚站立姿态" hidden>
+          <h2>单脚站立</h2>
+          <div class="control-items" role="group" aria-label="支撑姿态">
+            <button type="button" class="icon-button" data-command="single_leg_both" data-single-leg-posture="both" aria-pressed="false">
+              <i data-lucide="footprints"></i><span>双脚站立</span>
+            </button>
+            <button type="button" class="icon-button" data-command="single_leg_left" data-single-leg-posture="left" aria-pressed="false">
+              <i data-lucide="arrow-left"></i><span>左脚支撑</span>
+            </button>
+            <button type="button" class="icon-button" data-command="single_leg_right" data-single-leg-posture="right" aria-pressed="false">
+              <i data-lucide="arrow-right"></i><span>右脚支撑</span>
+            </button>
+          </div>
+        </section>
+
+        <section class="control-group force-controls" aria-label="扰动">
+          <h2>扰动 · 同步</h2>
+          <form id="force-form" class="control-items">
+            <button type="button" class="icon-button" data-command="p" title="施加外力（P）；橙色箭头仅预览，点击后才施力" aria-label="施加扰动">
+              <i data-lucide="wind"></i>
+              <span>扰动</span>
+            </button>
+            <label>力（N）<input id="force-magnitude" type="number" min="0.1" max="50" step="0.1" value="8" required></label>
+            <label>高度（cm）<input id="force-height" type="number" min="0" max="50" step="1" value="15" title="触发时作用点离地高度" required></label>
+            <label>方向（°）<input id="force-direction" type="number" min="0" max="360" step="1" value="180" title="相对躯干朝向：0° 前、90° 左、180° 后、270° 右" required></label>
+            <label>时长（ms）<input id="force-duration" type="number" min="20" max="2000" step="5" value="100" required></label>
+          </form>
+        </section>
+
+        <section class="control-group display-controls" aria-label="显示">
+          <h2>显示</h2>
+          <div class="control-items">
+            <label class="speed-control" for="simulation-speed" hidden>
+              <span>仿真倍速 <output id="simulation-speed-value" for="simulation-speed">1.0x</output></span>
+              <input id="simulation-speed" type="range" min="0.05" max="1" step="0.05" value="1" aria-label="仿真倍速">
+            </label>
+            <label class="release-stop" title="仅平滑仿真模型画面；小幅动作会有显示延迟，不改变仿真和策略">
+              <input id="stabilize-display" type="checkbox"> 画面稳像
+            </label>
+            <button class="icon-button" data-command="pause" title="暂停物理与策略，保留当前状态" aria-label="暂停仿真" aria-pressed="false" disabled>
+              <i data-lucide="pause"></i>
+              <span>暂停</span>
+            </button>
+            <div class="collision-profile-switch" id="collision-profile-switch" role="group" aria-label="碰撞类型" hidden>
+              <button type="button" data-collision-profile="walk" aria-pressed="false">行走</button>
+              <button type="button" data-collision-profile="ground" aria-pressed="false">精选触地</button>
+              <button type="button" data-collision-profile="full" aria-pressed="false">全身碰撞</button>
+            </div>
+            <div class="collision-profile-switch" id="collision-display-switch" role="group" aria-label="显示类型" hidden>
+              <button type="button" data-display-mode="appearance" aria-pressed="false">完整外观</button>
+              <button type="button" data-display-mode="mesh" aria-pressed="false">碰撞网格</button>
+              <button type="button" data-display-mode="hull" aria-pressed="false">碰撞凸包</button>
+            </div>
+            <form id="console-connect-form" class="control-items" hidden>
+              <input id="console-address" type="url" value="http://192.168.34.152:8090/" aria-label="实机控制台地址" required>
+              <button id="console-connect" type="submit">连接</button>
+              <button id="console-disconnect" type="button" disabled>断开</button>
+              <output id="console-status" role="status">未连接实机</output>
+            </form>
+            <label>
+              <select id="appearance-palette" aria-label="外观配色">
+                <option value="yellow-black" selected>黄黑</option>
+                <option value="blue-yellow">蓝黄</option>
+                <option value="white-orange">白橙</option>
+              </select>
+            </label>
+            <button class="icon-button" id="toggle-head-shell" title="隐藏头壳（仅影响显示）" aria-label="隐藏头壳" aria-pressed="false">
+              <i data-lucide="eye-off"></i>
+              <span>隐藏头壳</span>
+            </button>
+            <button class="icon-button" id="reset-camera" title="重置视角" aria-label="重置视角">
+              <i data-lucide="scan"></i>
+              <span>视角</span>
+            </button>
+            <button class="icon-button" id="toggle-collision-display" title="切换为碰撞凸包" aria-label="切换完整外观与碰撞凸包" aria-pressed="false">
+              <i data-lucide="layers"></i>
+              <span>完整外观</span>
+            </button>
+            <button class="icon-button" id="toggle-force-arrow" title="隐藏扰动箭头（仅影响显示）" aria-label="显示扰动箭头" aria-pressed="true">
+              <i data-lucide="move-up-right"></i>
+              <span>力箭头</span>
+            </button>
+          </div>
+        </section>
+        <section class="control-group" id="pose-reset-control" aria-label="重置" hidden>
+          <h2>重置</h2>
+          <button class="icon-button" data-command="reset" title="重置到当前姿态，清零速度和仿真时间" aria-label="重置姿态仿真">
+            <i data-lucide="rotate-ccw"></i><span>重置</span>
+          </button>
+        </section>
+      </nav>
+    </main>
+    <script type="module" src="/app.js"></script>
+  </body>
+</html>

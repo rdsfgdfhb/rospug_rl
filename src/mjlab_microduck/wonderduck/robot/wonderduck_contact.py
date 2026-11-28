@@ -110,6 +110,13 @@ def add_ground_contacts(spec: mujoco.MjSpec) -> mujoco.MjSpec:
         geom.contype, geom.conaffinity = 1, 3
         geom.priority = 1
     for side in ("left", "right"):
+        wing = spec.geom(f"{side}_wing_shell_full_wing_collision")
+        if wing is not None:
+            wing.contype, wing.conaffinity = 1, 3
+            wing.condim = 3
+            wing.priority = 1
+            wing.friction[0] = 1.
+    for side in ("left", "right"):
         for geom_name, mesh in (
             (f"{side}_foot_collision", f"c_{side}_foot_plate"),
             (f"{side}_hip_roll_ground_collision", f"c_{side}_hip_support"),
