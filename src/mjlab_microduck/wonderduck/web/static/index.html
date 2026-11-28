@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="theme-color" content="#f2f3f4">
-    <title>Robot Simulator</title>
+    <title>Wonderduck Simulator</title>
     <link rel="stylesheet" href="/styles.css">
     <style>
       #precision-control label {
@@ -38,32 +38,19 @@
     <script src="/vendor/lucide.min.js"></script>
   </head>
   <body>
-    <main id="simulator" aria-label="Robot simulator">
+    <main id="simulator" aria-label="Wonderduck Simulator">
       <canvas id="viewport"></canvas>
 
       <header class="topbar">
         <div class="brand">
           <span class="brand-mark" aria-hidden="true"></span>
-          <strong>Robot Simulator</strong>
+          <strong>Wonderduck Simulator</strong>
         </div>
         <div class="connection" id="connection" data-state="connecting">
           <span class="status-dot" aria-hidden="true"></span>
           <span id="connection-label">连接中</span>
         </div>
       </header>
-
-      <section class="telemetry" aria-label="Simulation status">
-        <div><span>策略</span><strong id="policy">--</strong></div>
-        <div><span>指令</span><strong id="command">0.00 / 0.00 / 0.00</strong></div>
-        <div><span>机体速度</span><strong id="body-velocity">前 +0.00 / 侧 +0.00 / 偏 +0.00</strong></div>
-        <div><span>躯干高度</span><strong id="trunk-height">-- mm</strong></div>
-        <div title="躯干姿态角：横滚 Roll / 俯仰 Pitch / 偏航 Yaw，单位为度"><span>姿态 RPY</span><strong id="rpy">R --° / P --° / Y --°</strong></div>
-        <div><span>IMU 角速度</span><strong id="imu-angular-velocity">X +0.00 / Y +0.00 / Z +0.00</strong></div>
-        <div><span>投影重力</span><strong id="projected-gravity">X +0.00 / Y +0.00 / Z -1.00</strong></div>
-        <div><span>实时率</span><strong id="runtime">-- / -- Hz</strong></div>
-        <div><span>碰撞显示</span><strong id="collision-display" title="切换到碰撞视图可按实际接触规则查看彩色分类。">完整外观</strong></div>
-        <div><span>扰动</span><strong id="force-status">未施力 · 箭头为预览</strong></div>
-      </section>
 
       <div class="loading" id="loading" role="status">正在加载模型</div>
 
@@ -78,15 +65,6 @@
             </button>
           </form>
           <output id="pose-message" role="status">添加保存当前关节目标；嘴部固定。</output>
-        </div>
-      </details>
-
-      <details class="joint-editor" id="head-command-panel" hidden open>
-        <summary>头部摆动 <span>当前模型目标 · °</span></summary>
-        <div class="joint-editor-body">
-          <div id="head-command-controls"></div>
-          <button type="button" id="head-command-home">头部 HOME</button>
-          <output id="head-command-message" role="status">拖动滑杆，测试策略跟随头部目标</output>
         </div>
       </details>
 
@@ -123,7 +101,6 @@
               <span>右转</span>
             </button>
           </div>
-          <label class="release-stop"><input id="release-stop" type="checkbox"> 松开平滑停止</label>
         </section>
 
         <section class="control-group" id="motion-limits-control" aria-label="速度上限">
@@ -278,6 +255,7 @@
             <label>方向（°）<input id="force-direction" type="number" min="0" max="360" step="1" value="180" title="相对躯干朝向：0° 前、90° 左、180° 后、270° 右" required></label>
             <label>时长（ms）<input id="force-duration" type="number" min="20" max="2000" step="5" value="100" required></label>
           </form>
+          <output id="force-status" class="control-hint">未施力 · 箭头为预览</output>
         </section>
 
         <section class="control-group display-controls" aria-label="显示">
@@ -287,7 +265,7 @@
               <span>仿真倍速 <output id="simulation-speed-value" for="simulation-speed">1.0x</output></span>
               <input id="simulation-speed" type="range" min="0.05" max="1" step="0.05" value="1" aria-label="仿真倍速">
             </label>
-            <label class="release-stop" title="仅平滑仿真模型画面；小幅动作会有显示延迟，不改变仿真和策略">
+            <label class="stabilize-display" title="仅平滑仿真模型画面；小幅动作会有显示延迟，不改变仿真和策略">
               <input id="stabilize-display" type="checkbox"> 画面稳像
             </label>
             <button class="icon-button" data-command="pause" title="暂停物理与策略，保留当前状态" aria-label="暂停仿真" aria-pressed="false" disabled>
@@ -317,10 +295,6 @@
                 <option value="white-orange">白橙</option>
               </select>
             </label>
-            <button class="icon-button" id="toggle-head-shell" title="隐藏头壳（仅影响显示）" aria-label="隐藏头壳" aria-pressed="false">
-              <i data-lucide="eye-off"></i>
-              <span>隐藏头壳</span>
-            </button>
             <button class="icon-button" id="reset-camera" title="重置视角" aria-label="重置视角">
               <i data-lucide="scan"></i>
               <span>视角</span>

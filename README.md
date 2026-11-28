@@ -63,7 +63,7 @@ uv run scripts/replay_policy.py stand /path/to/standing.onnx
 Replay uses the WonderDuck browser simulator on the CPU. Open
 `http://localhost:8765` on the replay machine or
 `http://<replay-machine-IP>:8765` from another device on the LAN.
-The viewer shows live telemetry and offers speed, head pose, and force controls.
+The viewer offers simulation speed and force controls.
 Recovery tasks also offer upright, prone, supine, and side starting poses.
 Use `--robot-dir /path/to/robot-assets` to replay with the robot revision
 used in training. The directory must contain its matching `mujoco/` and

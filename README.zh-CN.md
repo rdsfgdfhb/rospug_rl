@@ -59,7 +59,7 @@ uv run scripts/replay_policy.py stand /path/to/standing.onnx
 
 回放在 CPU 上运行，使用 WonderDuck 网页仿真器。网页默认监听所有网络接口。
 本机可打开 `http://localhost:8765`，局域网内的其他设备可打开
-`http://<回放机器的局域网IP>:8765`。网页显示实时遥测，并提供仿真速度、头部姿态和施力控制。
+`http://<回放机器的局域网IP>:8765`。网页提供仿真速度和施力控制。
 起身任务还可选择直立、俯卧、仰卧或侧卧开局。
 要使用训练时的机器人版本，可通过 `--robot-dir /path/to/robot-assets` 指定模型目录。
 该目录需包含配套的 `mujoco/` 和 `display/` 文件。

@@ -4,7 +4,6 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { ExternalConsole } from "./external_console.js";
 import { ComparisonView } from "./comparison_view.js";
 import { PoseEditor } from "./pose_editor.js";
-import { HeadCommandPanel } from "./head_commands.js";
 import { JointLimitEditor } from "./joint_limits.js";
 import { addModelInspection } from "./model_inspection.js";
 
@@ -23,11 +22,6 @@ function showSimulationSpeed(speed) {
 const connection = document.querySelector("#connection");
 const connectionLabel = document.querySelector("#connection-label");
 const loading = document.querySelector("#loading");
-const policyLabel = document.querySelector("#policy");
-const commandLabel = document.querySelector("#command");
-const bodyVelocityLabel = document.querySelector("#body-velocity");
-const trunkHeightLabel = document.querySelector("#trunk-height");
-const rpyLabel = document.querySelector("#rpy");
 const pauseButton = document.querySelector('[data-command="pause"]');
 const holdPoseControl = document.querySelector("#hold-pose-control");
 const recoveryPoseControl = document.querySelector("#recovery-pose-control");
@@ -116,16 +110,6 @@ const jointLimitEditor = new JointLimitEditor((payload) => {
   }
   socket.send(JSON.stringify(payload));
 });
-const headCommandPanel = new HeadCommandPanel((payload) => {
-  if (!socket || socket.readyState !== WebSocket.OPEN) {
-    headCommandPanel.disconnected();
-    return;
-  }
-  socket.send(JSON.stringify(payload));
-});
-const imuAngularVelocityLabel = document.querySelector("#imu-angular-velocity");
-const projectedGravityLabel = document.querySelector("#projected-gravity");
-const runtimeLabel = document.querySelector("#runtime");
 const forceForm = document.querySelector("#force-form");
 const forceStatus = document.querySelector("#force-status");
 const forceInputs = [...forceForm.querySelectorAll("input")];
@@ -539,19 +523,6 @@ let modelLoading = false;
 let lastSequence = -1;
 let followInitialized = false;
 let collisionDisplayMode = "appearance";
-let hideHeadShell = false;
-const headShellMeshes = new Set([
-  "v_head_roll_2", "v_head_roll_3", "head_roll",
-  "upper_head_collision", "lower_head_collision",
-  "top_head_shell", "bottom_head_shell", "face_part",
-]);
-
-function isHeadShellGeometry(geometry) {
-  return headShellMeshes.has(geometry.mesh)
-    || geometry.name === "head_roll_ground_collision"
-    || geometry.name === "head_bottom_ground_collision"
-    || /_(top_head_shell|bottom_head_shell|face_part|upper_head_collision|lower_head_collision|head_roll|head_roll_ground_collision|head_bottom_ground_collision|head_roll_full_face_collision)$/.test(geometry.mesh);
-}
 let activeCollisionProfile = null;
 let activeContactView = null;
 let contactViewGeneration = 0;
@@ -631,17 +602,13 @@ function connect() {
       }
       poseEditor.configure(isPoseMode());
       jointLimitEditor.configure(isJointLimitMode());
-      headCommandPanel.configure(message.head_controls);
       recoveryPoseControl.hidden = !message.recovery_poses;
       recoveryPoseSelect.disabled = !message.recovery_poses;
       repeatRecoveryPose.disabled = !message.recovery_poses;
       document.body.dataset.viewerMode = message.mode || "inference";
-      document.title = isPoseMode() ? "姿态仿真" : "Robot Simulator";
+      document.title = isPoseMode() ? "姿态仿真" : "Wonderduck Simulator";
       if (isJointLimitMode()) document.title = "关节限位确认 · 完整有色模型";
       if (isInspectionMode()) document.title = "IMU与嘴尖位置确认 · 只读";
-      policyLabel.previousElementSibling.textContent = isPoseMode() ? "姿态" : "策略";
-      commandLabel.parentElement.hidden = isPoseMode();
-      forceStatus.parentElement.hidden = false;
       motionInputs.forEach((input, index) => {
         input.value = String(Math.max(...message.motion_limits[index].map(Math.abs)));
         input.disabled = false;
@@ -680,7 +647,6 @@ function connect() {
           ? "none" : "";
       });
       document.querySelector("#toggle-force-arrow").style.display = isFrozenHome() ? "none" : "";
-      document.querySelector(".telemetry").style.display = isFrozenHome() ? "none" : "";
       configureCollisionLegend();
       if (message.contact_views) configureContactViews(message.contact_views);
       loadRobots(message);
@@ -696,14 +662,12 @@ function connect() {
       precisionMessage.textContent = `指令错误：${message.message}`;
       if (isPoseMode()) poseEditor.showMessage(message.message, true);
       if (isJointLimitMode()) jointLimitEditor.showMessage(message.message, true);
-      if (manifest?.head_controls) headCommandPanel.showMessage(message.message);
     }
   });
   socket.addEventListener("close", () => {
     recoveryPoseSelect.disabled = true;
     repeatRecoveryPose.disabled = true;
     poseEditor.disconnected();
-    headCommandPanel.disconnected();
     jointLimitEditor.disconnected();
     endRobotGrab();
     setConnection("disconnected", "已断开");
@@ -846,7 +810,6 @@ function buildRobotRig(gltf, nextKinematics, robotManifest) {
           overlayMesh.name = `${geometry.name}:${overlay.name}`;
           overlayMesh.userData.contactDisplay = {
             visualOverlay: true,
-            isHeadShell: isHeadShellGeometry(geometry),
             appearance: overlayMaterial,
           };
           setMujocoPose(overlayMesh, geometry.position, geometry.quaternion);
@@ -871,7 +834,6 @@ function buildRobotRig(gltf, nextKinematics, robotManifest) {
       mesh.userData.contactDisplay = {
         isContact, category: collisionMeshes[key], surface: source, hull, key,
         collisionOnly: geometry.collision_only,
-        isHeadShell: isHeadShellGeometry(geometry),
         isFootSole: geometry.mesh === "left_sole_collision" || geometry.mesh === "right_sole_collision",
         appearance: appearanceMaterial(geometry.mesh, robotManifest.id === "current" || isJointLimitMode() || isInspectionMode(),
                                        geometry.appearance_rgba),
@@ -903,10 +865,6 @@ function applyQpos(rig, qpos) {
 function applyCollisionDisplay(mesh) {
   const display = mesh.userData.contactDisplay;
   if (!display) return;
-  if (hideHeadShell && display.isHeadShell) {
-    mesh.visible = false;
-    return;
-  }
   if (display.visualOverlay) {
     mesh.visible = collisionDisplayMode === "appearance";
     mesh.material = display.appearance;
@@ -1108,7 +1066,6 @@ async function selectContactView(key) {
 function receiveState(message) {
   if (message.sequence <= lastSequence || !message.robots) return;
   lastSequence = message.sequence;
-  const statuses = [];
   manifest.robots.forEach((robot) => {
     const state = message.robots[robot.id];
     if (!state || !Array.isArray(state.qpos) || state.qpos.length !== robot.nq) {
@@ -1143,34 +1100,14 @@ function receiveState(message) {
         applyQpos(rig, qpos);
       }
     }
-    statuses.push({ label: robot.label, status: state.status || {} });
     comparisonView.setStatus(robot.id, state.status || {});
   });
-  const joined = (formatter) => statuses
-    .map(({ label, status }) => `${label} ${formatter(status)}`)
-    .join("\n");
-  policyLabel.textContent = joined((status) => `${status.policy || "--"}${status.enabled === false ? " / 策略关闭" : ""}${status.simulation_paused ? " / 仿真暂停" : ""}`);
-  commandLabel.textContent = joined((status) => status.precision
-    ? formatPrecisionPose(status.precision.target)
-    : Array.isArray(status.command)
-      ? status.command.map((value) => Number(value).toFixed(2)).join(" / ") : "--");
-  bodyVelocityLabel.textContent = joined((status) => Array.isArray(status.body_velocity)
-    ? status.body_velocity.map(formatSigned).join(" / ") : "--");
-  trunkHeightLabel.textContent = joined((status) => Number.isFinite(status.trunk_height_mm)
-    ? `${Number(status.trunk_height_mm).toFixed(1)} mm` : "--");
-  rpyLabel.textContent = joined((status) => Array.isArray(status.rpy_deg)
-    ? status.rpy_deg.map((value, index) => `${"RPY"[index]} ${Number(value).toFixed(1)}°`).join(" / ") : "--");
-  imuAngularVelocityLabel.textContent = joined((status) => Array.isArray(status.imu_angular_velocity)
-    ? formatVector(status.imu_angular_velocity) : "--");
-  projectedGravityLabel.textContent = joined((status) => Array.isArray(status.projected_gravity)
-    ? formatVector(status.projected_gravity) : "--");
   const currentStatus = pendingStates.get("current")?.status || {};
   if (currentStatus.reset_pose) recoveryPoseSelect.value = `reset_pose_${currentStatus.reset_pose}`;
   updatePrecision(currentStatus);
   holdPoseControl.hidden = !isPoseMode();
   poseEditor.update(currentStatus);
   jointLimitEditor.update(currentStatus);
-  headCommandPanel.update(currentStatus.head_pose);
   holdPoseControl.querySelectorAll("[data-hold-pose]").forEach((button) => {
     button.setAttribute("aria-pressed", String(button.dataset.holdPose === currentStatus.hold_pose));
   });
@@ -1211,26 +1148,13 @@ function receiveState(message) {
     if (pendingSpeed === currentStatus.simulation_speed) pendingSpeed = null;
     if (pendingSpeed === null) showSimulationSpeed(currentStatus.simulation_speed);
   }
-  const rtf = Number.isFinite(currentStatus.rtf) ? `${Number(currentStatus.rtf).toFixed(2)}x` : "--";
-  const publishHz = Number.isFinite(currentStatus.publish_hz)
-    ? `${Number(currentStatus.publish_hz).toFixed(1)} Hz` : "-- Hz";
-  runtimeLabel.textContent = `${rtf} / ${publishHz}`;
-  forceStatus.textContent = joined((status) => {
-    const force = status.force;
-    if (force?.active) return `施力中 ${force.force_n} N · 剩余 ${Math.round(force.remaining_s * 1000)} ms`;
-    if (!showForceArrow) return "未施力 · 箭头已隐藏";
-    return forcePreview ? "未施力 · 箭头为预览" : "未施力 · 参数待补全";
-  });
+  const force = currentStatus.force;
+  const forceMessage = force?.active ? `施力中 ${force.force_n} N` : "未施力";
+  if (forceStatus.textContent !== forceMessage) forceStatus.textContent = forceMessage;
 }
 
 function formatSigned(value) {
   return Number(value).toFixed(2).replace(/^(-?)/, (sign) => sign || "+");
-}
-
-function formatVector(values) {
-  return values
-    .map((value, index) => `${"XYZ"[index]} ${formatSigned(value)}`)
-    .join(" / ");
 }
 
 function sendCommand(key) {
@@ -1247,7 +1171,6 @@ function sendCommand(key) {
   }
   if (key === "reset" || key.startsWith("reset_pose_")) {
     forceForm.reset();
-    headCommandPanel.clearPending();
   }
   if (!socket || socket.readyState !== WebSocket.OPEN) return;
   if (precisionStatus && ["clear_motion", "reset"].includes(key)) precisionPending = false;
@@ -1332,33 +1255,7 @@ const keyMap = {
 };
 
 let rollHoldActive = false;
-const releaseStop = document.querySelector("#release-stop");
 const motionAxes = { up: "x", down: "x", left: "y", right: "y", a: "yaw", e: "yaw" };
-const heldMotion = new Map();
-
-function holdMotion(source, command) {
-  if (heldMotion.has(source)) return;
-  heldMotion.set(source, command);
-  sendCommand(`motion_hold_${command}`);
-}
-
-function releaseMotion(source) {
-  const command = heldMotion.get(source);
-  if (!command) return;
-  heldMotion.delete(source);
-  const axis = motionAxes[command];
-  const remaining = [...heldMotion.values()].filter((value) => motionAxes[value] === axis);
-  if (remaining.length) sendCommand(`motion_hold_${remaining.at(-1)}`);
-  else sendCommand(`motion_release_${axis}`);
-}
-
-function releaseAllMotion() {
-  for (const source of [...heldMotion.keys()]) releaseMotion(source);
-}
-
-releaseStop.addEventListener("change", () => {
-  if (!releaseStop.checked) releaseAllMotion();
-});
 
 function isContinuousRoll() {
   return pendingStates.get("current")?.status?.roulade?.repeat === true;
@@ -1383,8 +1280,7 @@ window.addEventListener("keydown", (event) => {
     precisionControl.querySelector(`[data-precision-axis="${motionAxes[command]}"][data-precision-sign="${sign}"]`).click();
     return;
   }
-  if (releaseStop.checked && motionAxes[command]) holdMotion(`key:${event.code}`, command);
-  else if (command === "r" && isContinuousRoll()) setRollHeld(true);
+  if (command === "r" && isContinuousRoll()) setRollHeld(true);
   else sendCommand(command);
   const button = document.querySelector(`[data-command="${CSS.escape(command)}"]`);
   button?.classList.add("active");
@@ -1393,7 +1289,6 @@ window.addEventListener("keydown", (event) => {
 window.addEventListener("keyup", (event) => {
   const command = keyMap[event.key] || keyMap[event.key.toLowerCase()];
   if (!command) return;
-  releaseMotion(`key:${event.code}`);
   if (command === "r" && rollHoldActive) setRollHeld(false);
   const button = document.querySelector(`[data-command="${CSS.escape(command)}"]`);
   button?.classList.remove("active");
@@ -1402,42 +1297,9 @@ window.addEventListener("keyup", (event) => {
 document.querySelectorAll("[data-command]").forEach((button) => {
   button.addEventListener("click", () => {
     const command = button.dataset.command;
-    if (button.dataset.motionHoldClick === "true") {
-      delete button.dataset.motionHoldClick;
-      return;
-    }
-    if (releaseStop.checked && motionAxes[command]) return;
     if (command === "r" && isContinuousRoll()) return;
     sendCommand(motionAxes[command] ? `motion_hold_${command}` : command);
   });
-  if (motionAxes[button.dataset.command]) {
-    button.addEventListener("pointerdown", (event) => {
-      delete button.dataset.motionHoldClick;
-      if (!releaseStop.checked || event.button !== 0) return;
-      event.preventDefault();
-      button.dataset.motionHoldClick = "true";
-      button.setPointerCapture(event.pointerId);
-      holdMotion(`pointer:${event.pointerId}`, button.dataset.command);
-      button.classList.add("active");
-    });
-    for (const event of ["pointerup", "pointercancel", "lostpointercapture"]) {
-      button.addEventListener(event, (input) => {
-        releaseMotion(`pointer:${input.pointerId}`);
-        button.classList.remove("active");
-      });
-    }
-    button.addEventListener("keydown", (event) => {
-      if (!releaseStop.checked || ![" ", "Enter"].includes(event.key) || event.repeat) return;
-      event.preventDefault();
-      holdMotion(`button:${event.code}`, button.dataset.command);
-      button.classList.add("active");
-    });
-    button.addEventListener("keyup", (event) => {
-      if (![" ", "Enter"].includes(event.key)) return;
-      releaseMotion(`button:${event.code}`);
-      button.classList.remove("active");
-    });
-  }
   if (button.dataset.command === "r") {
     button.addEventListener("pointerdown", (event) => {
       if (!isContinuousRoll() || event.button !== 0) return;
@@ -1451,9 +1313,9 @@ document.querySelectorAll("[data-command]").forEach((button) => {
   }
 });
 
-window.addEventListener("blur", () => { setRollHeld(false); releaseAllMotion(); });
+window.addEventListener("blur", () => setRollHeld(false));
 document.addEventListener("visibilitychange", () => {
-  if (document.hidden) { setRollHeld(false); releaseAllMotion(); }
+  if (document.hidden) setRollHeld(false);
 });
 
 function resetPresentationCamera() {
@@ -1493,23 +1355,7 @@ function setCollisionDisplayMode(mode) {
   button.querySelector("span").textContent = label;
   button.setAttribute("aria-pressed", String(mode === "hull"));
   button.title = `切换为${mode === "hull" ? "完整外观" : "碰撞凸包"}`;
-  document.querySelector("#collision-display").textContent = {
-    appearance: "完整外观",
-    mesh: "碰撞网格",
-    hull: "碰撞凸包",
-  }[mode];
 }
-
-document.querySelector("#toggle-head-shell").addEventListener("click", (event) => {
-  hideHeadShell = !hideHeadShell;
-  const button = event.currentTarget;
-  const label = hideHeadShell ? "显示头壳" : "隐藏头壳";
-  button.querySelector("span").textContent = label;
-  button.setAttribute("aria-pressed", String(hideHeadShell));
-  button.setAttribute("aria-label", label);
-  button.title = `${label}（仅影响显示）`;
-  setCollisionDisplayMode(collisionDisplayMode);
-});
 
 document.querySelector("#toggle-collision-display").addEventListener("click", () => {
   setCollisionDisplayMode(collisionDisplayMode === "hull" ? "appearance" : "hull");
