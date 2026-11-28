@@ -9,9 +9,9 @@ Commons Attribution-NonCommercial-ShareAlike 4.0 International license
 - `src/mjlab_microduck/wonderduck/robot/wonderduck/display/robot_visual.glb`
 - `src/mjlab_microduck/wonderduck/web/display/robot_visual.glb`
 
-The replay display asset combines the v22 appearance meshes from
-`70f5b8991` with the simulation model's collision meshes. The GLB metadata
-records the contributing revisions and checksums.
+The replay display asset uses the original WonderDuck OBJ and STL meshes
+for its appearance and the model display's collision meshes. The GLB metadata
+records the source checksums.
 
 Credit **Hiwonder** when sharing these files or adaptations.
 [WonderDuck hardware license](https://github.com/Hiwonder/wonderduck_hardware/blob/main/LICENSES)

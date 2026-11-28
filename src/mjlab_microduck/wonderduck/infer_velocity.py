@@ -19,9 +19,7 @@ from .robot.contact_profiles import CONTACT_PROFILES, apply_contact_profile, pol
 from .robot.gear_play import add_gear_play
 from .robot.resources import BAM_CALIBRATION_SHA256, BAM_DEFAULT_KP_FW, ROBOT_DIRECTORY
 from .simulation_force import ForceCommand, ForcePulse, GrabCommand, GrabSpring
-from .web_viewer import (
-    REPLAY_DISPLAY_DIR, MotionCommand, MotionLimitsCommand, SimulationSpeedCommand, WebViewerServer,
-)
+from .web_viewer import MotionCommand, MotionLimitsCommand, SimulationSpeedCommand, WebViewerServer
 
 
 PHYSICS_DT = .005
@@ -521,7 +519,7 @@ def parse_args(argv=None, *, replay=False):
 def main(*, replay=False):
     args = parse_args(replay=replay)
     simulation = VelocitySimulation(args)
-    display_dir = REPLAY_DISPLAY_DIR if args.robot_dir == ROBOT_DIRECTORY else args.robot_dir / "display"
+    display_dir = None if args.robot_dir == ROBOT_DIRECTORY else args.robot_dir / "display"
     clock = RealtimeSimulationClock(PHYSICS_DT)
     decimation = round(CONTROL_DT / PHYSICS_DT)
     print(f"Model: {args.robot_dir / 'mujoco/robot.xml'}")

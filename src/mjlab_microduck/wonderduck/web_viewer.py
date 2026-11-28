@@ -19,6 +19,7 @@ from websockets.http11 import Response
 from websockets.sync.server import serve
 
 from .head_commands import HeadPoseCommand
+from .robot.resources import DISPLAY_ASSETS
 from .simulation_force import ForceCommand, GrabCommand
 from .web_kinematics import bind_model_kinematics
 
@@ -189,7 +190,7 @@ def collision_mesh_categories(model: mujoco.MjModel) -> dict[str, str]:
 
 
 STATIC_ROOT = Path(__file__).with_name("web") / "static"
-REPLAY_DISPLAY_DIR = STATIC_ROOT.parent / "display"
+REPLAY_VISUAL = STATIC_ROOT.parent / "display" / "robot_visual.glb"
 MIME_TYPES = {
     ".html": "text/html; charset=utf-8",
     ".css": "text/css; charset=utf-8",
@@ -208,7 +209,7 @@ class WebViewerServer:
     """Run the original browser controls against one branch-local robot."""
 
     def __init__(self, model, host, port, motion_limits, head_controls, *,
-                 recovery_poses=False, task_key=None, display_dir=REPLAY_DISPLAY_DIR):
+                 recovery_poses=False, task_key=None, display_dir=None):
         self.host = host
         self.port = port
         self._commands = queue.SimpleQueue()
@@ -223,8 +224,11 @@ class WebViewerServer:
         if task_key is not None:
             self._command_keys.add(task_key)
 
-        visual = display_dir / "robot_visual.glb"
-        rig = display_dir / "robot_kinematics.json"
+        if display_dir is None:
+            visual, rig = REPLAY_VISUAL, DISPLAY_ASSETS[1]
+        else:
+            visual = display_dir / "robot_visual.glb"
+            rig = display_dir / "robot_kinematics.json"
         self._assets = {
             f"/{path.relative_to(STATIC_ROOT).as_posix()}": path
             for path in STATIC_ROOT.rglob("*") if path.suffix in MIME_TYPES
