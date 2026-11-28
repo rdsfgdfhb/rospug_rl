@@ -125,6 +125,7 @@ body {
   pointer-events: none;
 }
 
+.brand,
 .connection,
 .controls {
   border: 1px solid var(--line);
@@ -133,6 +134,7 @@ body {
   backdrop-filter: blur(14px);
 }
 
+.brand,
 .connection {
   min-height: 38px;
   display: flex;
