@@ -1,5 +1,7 @@
 # WonderDuck RL
 
+**English** | [简体中文](README.zh-CN.md)
+
 Reinforcement learning for Hiwonder's WonderDuck bipedal robot. Train walking,
 fall recovery, sit-to-stand transitions, ground pickups, and ball kicks with
 PPO in MuJoCo Warp. This repository includes the WonderDuck MJCF model, fitted
