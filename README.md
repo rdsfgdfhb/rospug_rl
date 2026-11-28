@@ -85,6 +85,7 @@ notices are licensed under CC BY-NC-SA 4.0.
 ## Acknowledgments
 
 - [MicroDuck](https://github.com/pollen-robotics/microduck)
+- [Microduck RL](https://github.com/pollen-robotics/microduck_rl)
 - [MjLab](https://github.com/mujocolab/mjlab)
 - [MuJoCo](https://mujoco.org/)
 - [BAM](https://github.com/Rhoban/bam)

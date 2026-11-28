@@ -81,6 +81,7 @@ uv run scripts/export.py Mjlab-Velocity-Flat-Wonderduck \
 ## 致谢
 
 - [MicroDuck](https://github.com/pollen-robotics/microduck)
+- [Microduck RL](https://github.com/pollen-robotics/microduck_rl)
 - [MjLab](https://github.com/mujocolab/mjlab)
 - [MuJoCo](https://mujoco.org/)
 - [BAM](https://github.com/Rhoban/bam)
