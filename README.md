@@ -78,8 +78,9 @@ that matches your checkpoint when replaying, resuming, or exporting it.
 
 The code is licensed under Apache 2.0. [LICENSE](LICENSE)
 
-The model files listed in the model license are licensed under
-CC BY-NC-SA 4.0. [LICENSE-MODELS.md](LICENSE-MODELS.md)
+The WonderDuck models and bundled upstream models listed in the following
+notices are licensed under CC BY-NC-SA 4.0.
+[WonderDuck model license](LICENSE-WONDERDUCK-MODELS.md) · [Upstream model license](LICENSE-MODELS.md)
 
 ## Acknowledgments
 

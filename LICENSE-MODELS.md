@@ -1,32 +1,31 @@
-# WonderDuck RL model licenses
+# License for the 3D model files
 
-## WonderDuck 3D models
+Copyright Pollen Robotics
 
-The following WonderDuck model files are distributed under the Creative
-Commons Attribution-NonCommercial-ShareAlike 4.0 International license
-(CC BY-NC-SA 4.0).
+The 3D model files listed below are licensed under the
+**Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International License
+(CC BY-NC-SA 4.0)**.
 
-- `src/mjlab_microduck/wonderduck/robot/wonderduck/meshes/*.obj`
-- `src/mjlab_microduck/wonderduck/robot/wonderduck/meshes/*.stl`
-- `src/mjlab_microduck/wonderduck/robot/wonderduck/display/robot_visual.glb`
+- Summary: https://creativecommons.org/licenses/by-nc-sa/4.0/
+- Full legal code: https://creativecommons.org/licenses/by-nc-sa/4.0/legalcode
 
-Credit **Hiwonder** when sharing these files or adaptations.
-[WonderDuck hardware license](https://github.com/Hiwonder/wonderduck_hardware/blob/main/LICENSES)
-
-## Bundled MicroDuck and XL330 test bench models
-
-The following models are distributed under CC BY-NC-SA 4.0.
-Credit **Pollen Robotics** when sharing these files or adaptations.
-[Upstream Microduck RL](https://github.com/pollen-robotics/microduck_rl)
+## Files covered
 
 - `src/mjlab_microduck/robot/microduck/assets/*.stl`
 - `src/mjlab_microduck/robot/xl330_test_bench/assets/*.stl`
 
-## Sharing and adaptations
+Everything else in this repository, including the MJCF robot descriptions (`.xml`),
+the export configs (`config_mjcf_*.json`, `config.json`) and the Onshape part
+metadata (`.part`), is licensed under the Apache License 2.0. See [LICENSE](LICENSE).
 
-Include a link to the license, indicate any changes you made, and follow
-the ShareAlike terms when distributing adaptations.
-[License summary](https://creativecommons.org/licenses/by-nc-sa/4.0/) · [Legal code](https://creativecommons.org/licenses/by-nc-sa/4.0/legalcode)
+## Attribution
 
-The repository software, including the MJCF scene and robot descriptions,
-is licensed under Apache 2.0. [LICENSE](LICENSE)
+When you share these files or an adaptation of them (for example decimated or
+converted meshes):
+
+- credit **Pollen Robotics** and link to https://github.com/pollen-robotics/microduck_rl
+- link to the CC BY-NC-SA 4.0 license
+- say that you modified the files, if you did
+- license your adaptation under CC BY-NC-SA 4.0
+
+This is a summary only. The legal code linked above is what applies.
