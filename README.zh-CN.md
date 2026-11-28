@@ -57,8 +57,9 @@ uv run scripts/export.py Mjlab-Velocity-Flat-Wonderduck \
 uv run scripts/replay_policy.py stand /path/to/standing.onnx
 ```
 
-回放在 CPU 上运行，使用当前分支的 WonderDuck 模型。浏览器打开
-`http://127.0.0.1:8765`。选择起始姿态并点击 **Reset** 可以尝试起身恢复。
+回放在 CPU 上运行，使用当前分支的 WonderDuck 模型。网页默认监听所有网络接口。
+本机可打开 `http://localhost:8765`，局域网内的其他设备可打开
+`http://<回放机器的局域网IP>:8765`。选择起始姿态并点击 **Reset** 可以尝试起身恢复。
 行走任务有速度滑块，坐站、拾取、踢球各有触发按钮。
 
 任务类型支持 `velocity`、`stand`、`velstand`、`sitstand`、`ground-pick`、

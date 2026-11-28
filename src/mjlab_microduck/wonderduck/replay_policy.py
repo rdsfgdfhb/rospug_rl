@@ -14,7 +14,7 @@ def main():
         help="Task used to train the policy",
     )
     parser.add_argument("model", type=Path, help="Trained ONNX policy")
-    parser.add_argument("--host", default="127.0.0.1", help="Browser server address (default: %(default)s)")
+    parser.add_argument("--host", default="0.0.0.0", help="Browser server listen address (default: %(default)s)")
     parser.add_argument("--port", type=int, default=8765, help="Browser server port (default: %(default)s)")
     parser.add_argument("--collision-profile", choices=("walk", "ground", "full"),
                         help="Override the export and task contact profile")

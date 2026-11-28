@@ -243,10 +243,14 @@ def serve_replay(replay, host, port):
             lambda: replay.reset(pose.value if replay.recovery else "Home")))
 
         scene.update_from_mjdata(replay.data)
-        address = "localhost" if host in ("0.0.0.0", "::") else host
+        all_interfaces = host in ("0.0.0.0", "::")
+        address = "localhost" if all_interfaces else host
         if ":" in address:
             address = f"[{address}]"
-        print(f"Browser viewer: http://{address}:{server.get_port()}", flush=True)
+        port = server.get_port()
+        print(f"Browser viewer: http://{address}:{port}", flush=True)
+        if all_interfaces:
+            print(f"LAN access: http://<replay-machine-IP>:{port}", flush=True)
 
         deadline = time.perf_counter()
         while True:
