@@ -57,7 +57,7 @@ that matches your checkpoint when replaying, resuming, or exporting it.
 ### Browser replay for ONNX
 
 ```bash
-uv run replay-policy stand /path/to/standing.onnx
+uv run scripts/replay_policy.py stand /path/to/standing.onnx
 ```
 
 Replay runs on the CPU with the WonderDuck model in this checkout. Open

@@ -54,7 +54,7 @@ uv run scripts/export.py Mjlab-Velocity-Flat-Wonderduck \
 ### ONNX 网页回放
 
 ```bash
-uv run replay-policy stand /path/to/standing.onnx
+uv run scripts/replay_policy.py stand /path/to/standing.onnx
 ```
 
 回放在 CPU 上运行，使用当前分支的 WonderDuck 模型。浏览器打开
