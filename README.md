@@ -7,8 +7,7 @@ fall recovery, sit-to-stand transitions, ground pickups, and ball kicks with
 PPO in MuJoCo Warp. This repository includes the WonderDuck MJCF model, fitted
 actuator parameters, task configurations, and ONNX policy export.
 
-The training stack uses mjlab and rsl_rl and builds on Pollen Robotics' Microduck RL.
-[mjlab](https://github.com/mujocolab/mjlab) · [rsl_rl](https://github.com/leggedrobotics/rsl_rl) · [Microduck RL](https://github.com/pollen-robotics/microduck_rl)
+The training stack uses mjlab and rsl_rl.
 
 ## Quickstart
 

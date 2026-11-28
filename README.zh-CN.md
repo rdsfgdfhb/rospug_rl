@@ -6,8 +6,7 @@ WonderDuck RL 为 Hiwonder 的 WonderDuck 双足机器人提供强化学习训�
 项目使用 MuJoCo Warp 和 PPO 训练行走、跌倒恢复、坐站切换、地面拾取和踢球策略，
 并提供 WonderDuck 的 MJCF 模型、执行器标定参数、任务配置和 ONNX 导出工具。
 
-训练基于 mjlab 和 rsl_rl，并沿用了 Pollen Robotics 的 Microduck RL。
-[mjlab](https://github.com/mujocolab/mjlab) · [rsl_rl](https://github.com/leggedrobotics/rsl_rl) · [Microduck RL](https://github.com/pollen-robotics/microduck_rl)
+训练基于 mjlab 和 rsl_rl。
 
 ## 快速开始
 
