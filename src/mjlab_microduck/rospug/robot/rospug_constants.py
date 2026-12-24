@@ -77,7 +77,7 @@ def get_rospug_spec() -> mujoco.MjSpec:
 # Uses the XML <position kp="18.0" kv="0.6" forcerange="-1.95 1.95"/> actuators
 # together with mjlab 1.3.0's built-in delay buffer (2-6 x 5 ms = 10-30 ms).
 ROSPUG_BUS_SERVO_ACTUATOR = XmlActuatorCfg(
-    target_names_expr=(r".*",),
+    target_names_expr=(r"^(front|rear)_(left|right)_(hip_roll|thigh_pitch|calf_pitch)$",),
     delay_min_lag=2,
     delay_max_lag=6,
 )

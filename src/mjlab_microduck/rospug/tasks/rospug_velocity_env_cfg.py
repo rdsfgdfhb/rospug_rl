@@ -146,6 +146,8 @@ def make_rospug_velocity_env_cfg(
     cfg.scene.entities = {"robot": deepcopy(ROSPUG_WALK_ROBOT_CFG)}
     cfg.scene.sensors = (feet_ground_cfg, self_collision_cfg, foot_height_scan_cfg)
     cfg.scene.num_envs = 1 if play else 4096
+    cfg.sim.mujoco.timestep = 0.005
+    cfg.decimation = 4  # 50 Hz policy control (4 x 5 ms)
     cfg.viewer.body_name = "base_link"
 
     # Action scaling: 0.5 rad per unit action keeps bus-servo targets smooth and safe
@@ -246,21 +248,21 @@ def make_rospug_velocity_env_cfg(
             "ranges": (0.8, 1.2),
         },
     )
-    cfg.events["randomize_mass"] = EventTermCfg(
-        func=dr.body_mass,
-        mode="reset",
+    cfg.events["randomize_mass_inertia"] = EventTermCfg(
+        func=dr.pseudo_inertia,
+        mode="startup",
         params={
             "asset_cfg": SceneEntityCfg("robot", body_names=("base_link",)),
-            "operation": "scale",
-            "ranges": (0.85, 1.15),
+            "alpha_range": (math.log(0.85) / 2.0, math.log(1.15) / 2.0),
         },
     )
     cfg.events["randomize_com"] = EventTermCfg(
-        func=dr.body_com_offset,
+        func=dr.body_ipos,
         mode="reset",
         params={
             "asset_cfg": SceneEntityCfg("robot", body_names=("base_link",)),
-            "ranges": ((-0.015, 0.015), (-0.010, 0.010), (-0.010, 0.010)),
+            "operation": "add",
+            "ranges": (-0.015, 0.015),
         },
     )
     cfg.events["push_robot"] = EventTermCfg(
