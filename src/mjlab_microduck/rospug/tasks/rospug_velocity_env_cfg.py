@@ -1,0 +1,443 @@
+"""ROSPug 12-DoF quadruped velocity tracking RL environment (Flat & Rough).
+
+Tuned for a 2.6 kg, 11.1 V, 25 kg*cm serial bus servo quadruped without BAM
+calibration yet (Phase 1):
+  - 45-D actor observation (no head/body command slots)
+  - Bilateral left-right symmetry mirror loss (FL <-> FR, RL <-> RR)
+  - Wide serial-bus-servo domain randomization:
+      * 2-6 physics steps (10-30 ms) command delay
+      * joint friction (0.5x-1.8x), damping (0.6x-1.5x), armature (0.8x-1.2x)
+      * actuator gain/voltage-sag proxy via mass & friction DR + encoder bias
+      * foot-ground friction (0.4-1.5), trunk CoM shift, velocity pushes
+  - Two-stage action-rate and standing-env curricula for smooth sim2real gaits
+"""
+
+from __future__ import annotations
+
+from copy import deepcopy
+import math
+
+import mjlab.terrains as terrain_gen
+from mjlab.envs import ManagerBasedRlEnvCfg
+from mjlab.envs.mdp import dr
+from mjlab.envs.mdp.actions import JointPositionActionCfg
+from mjlab.managers import (
+    CurriculumTermCfg,
+    EventTermCfg,
+    ObservationTermCfg,
+    RewardTermCfg,
+)
+from mjlab.managers.scene_entity_config import SceneEntityCfg
+from mjlab.rl import RslRlModelCfg, RslRlOnPolicyRunnerCfg
+from mjlab.sensor import (
+    ContactMatch,
+    ContactSensorCfg,
+    ObjRef,
+    RingPatternCfg,
+    TerrainHeightSensorCfg,
+)
+from mjlab.tasks.velocity import mdp
+from mjlab.tasks.velocity.mdp import UniformVelocityCommandCfg
+from mjlab.tasks.velocity.velocity_env_cfg import make_velocity_env_cfg
+from mjlab.terrains.terrain_generator import TerrainGeneratorCfg
+from mjlab.utils.noise import UniformNoiseCfg as Unoise
+
+from mjlab_microduck.rospug.robot.rospug_constants import (
+    ROSPUG_FOOT_GEOM_NAMES,
+    ROSPUG_FOOT_SITE_NAMES,
+    ROSPUG_HOME_BASE_HEIGHT,
+    ROSPUG_WALK_ROBOT_CFG,
+)
+from mjlab_microduck.tasks import mdp as microduck_mdp
+from mjlab_microduck.tasks.microduck_velocity_env_cfg import _soften_terrain_contacts
+from .symmetry import PpoWithSymmetryCfg, ROSPUG_SYMMETRY_CFG
+
+
+NUM_STEPS_PER_ENV = 24
+
+ROSPUG_ROUGH_TERRAINS_CFG = TerrainGeneratorCfg(
+    size=(8.0, 8.0),
+    border_width=20.0,
+    num_rows=10,
+    num_cols=20,
+    sub_terrains={
+        "flat": terrain_gen.BoxFlatTerrainCfg(proportion=0.25),
+        "pyramid_stairs": terrain_gen.BoxPyramidStairsTerrainCfg(
+            proportion=0.25,
+            step_height_range=(0.0, 0.025),  # up to 2.5 cm for ~19 cm standing height
+            step_width=0.18,
+            platform_width=2.0,
+            border_width=1.0,
+        ),
+        "random_grid": terrain_gen.BoxRandomGridTerrainCfg(
+            proportion=0.30,
+            grid_width=0.45,
+            grid_height_range=(0.0, 0.018),  # up to 1.8 cm uneven cobblestones
+            platform_width=1.5,
+        ),
+        "pyramid_slope": terrain_gen.HfPyramidSlopedTerrainCfg(
+            proportion=0.20,
+            slope_range=(0.03, 0.14),
+            platform_width=2.0,
+            vertical_scale=0.001,
+        ),
+    },
+    add_lights=False,
+)
+
+
+def make_rospug_velocity_env_cfg(
+    play: bool = False,
+    rough: bool = False,
+) -> ManagerBasedRlEnvCfg:
+    """Create the 12-DoF ROSPug velocity tracking environment configuration."""
+
+    std_standing = {
+        r".*hip_roll.*": 0.08,
+        r".*thigh_pitch.*": 0.15,
+        r".*calf_pitch.*": 0.15,
+    }
+    std_walking = {
+        r".*hip_roll.*": 0.15,
+        r".*thigh_pitch.*": 0.40,
+        r".*calf_pitch.*": 0.45,
+    }
+
+    site_names = list(ROSPUG_FOOT_SITE_NAMES)
+    foot_geom_pattern = r"^(" + "|".join(ROSPUG_FOOT_GEOM_NAMES) + r")$"
+
+    feet_ground_cfg = ContactSensorCfg(
+        name="feet_ground_contact",
+        primary=ContactMatch(
+            mode="geom",
+            pattern=foot_geom_pattern,
+            entity="robot",
+        ),
+        secondary=ContactMatch(mode="body", pattern="terrain"),
+        fields=("found", "force"),
+        reduce="netforce",
+        num_slots=1,
+        track_air_time=True,
+    )
+
+    self_collision_cfg = ContactSensorCfg(
+        name="self_collision",
+        primary=ContactMatch(mode="subtree", pattern="base_link", entity="robot"),
+        secondary=ContactMatch(mode="subtree", pattern="base_link", entity="robot"),
+        fields=("found",),
+        reduce="none",
+        num_slots=1,
+    )
+
+    foot_height_scan_cfg = TerrainHeightSensorCfg(
+        name="foot_height_scan",
+        frame=tuple(ObjRef(type="site", name=s, entity="robot") for s in site_names),
+        pattern=RingPatternCfg.single_ring(radius=0.03, num_samples=2),
+        ray_alignment="yaw",
+        max_distance=1.0,
+        exclude_parent_body=True,
+        include_geom_groups=(0,),
+        debug_vis=False,
+    )
+
+    cfg = make_velocity_env_cfg()
+
+    # Scene & robot
+    cfg.scene.entities = {"robot": deepcopy(ROSPUG_WALK_ROBOT_CFG)}
+    cfg.scene.sensors = (feet_ground_cfg, self_collision_cfg, foot_height_scan_cfg)
+    cfg.scene.num_envs = 1 if play else 4096
+    cfg.viewer.body_name = "base_link"
+
+    # Action scaling: 0.5 rad per unit action keeps bus-servo targets smooth and safe
+    joint_pos_action = cfg.actions["joint_pos"]
+    assert isinstance(joint_pos_action, JointPositionActionCfg)
+    joint_pos_action.scale = 0.5
+
+    # === REWARDS ===
+    cfg.rewards["pose"].params["std_standing"] = std_standing
+    cfg.rewards["pose"].params["std_walking"] = std_walking
+    cfg.rewards["pose"].params["std_running"] = std_walking
+    cfg.rewards["pose"].params["asset_cfg"] = SceneEntityCfg("robot", joint_names=(r".*",))
+    cfg.rewards["pose"].params["walking_threshold"] = 0.02
+    cfg.rewards["pose"].weight = 1.0
+
+    cfg.rewards["upright"].params["asset_cfg"].body_names = ("base_link",)
+    cfg.rewards["upright"].weight = 2.0
+    cfg.rewards["upright"].params["std"] = math.sqrt(0.08)
+
+    cfg.rewards["body_ang_vel"].params["asset_cfg"].body_names = ("base_link",)
+    cfg.rewards["body_ang_vel"].weight = -0.05
+    cfg.rewards["angular_momentum"].weight = -0.02
+
+    for reward_name in ("foot_clearance", "foot_slip"):
+        cfg.rewards[reward_name].params["asset_cfg"].site_names = site_names
+
+    cfg.rewards["foot_slip"].weight = -0.25
+    cfg.rewards["foot_slip"].params["command_threshold"] = 0.02
+
+    cfg.rewards.pop("soft_landing", None)
+
+    cfg.rewards["self_collisions"] = RewardTermCfg(
+        func=mdp.self_collision_cost,
+        weight=-1.0,
+        params={"sensor_name": self_collision_cfg.name},
+    )
+
+    # Quadruped trot air-time window (~0.10-0.25 s per swing phase)
+    cfg.rewards["air_time"].weight = 1.5
+    cfg.rewards["air_time"].params["command_threshold"] = 0.02
+    cfg.rewards["air_time"].params["threshold_min"] = 0.10
+    cfg.rewards["air_time"].params["threshold_max"] = 0.25
+
+    cfg.rewards["track_linear_velocity"].weight = 2.5
+    cfg.rewards["track_linear_velocity"].params["std"] = math.sqrt(0.15)
+    cfg.rewards["track_angular_velocity"].weight = 1.5
+    cfg.rewards["track_angular_velocity"].params["std"] = math.sqrt(0.4)
+
+    cfg.rewards["action_rate_l2"].weight = -0.1
+
+    cfg.rewards["foot_clearance"].params["command_threshold"] = 0.02
+    cfg.rewards["foot_clearance"].params["target_height"] = 0.035
+
+    cfg.rewards["foot_swing_height"].params["command_threshold"] = 0.02
+    cfg.rewards["foot_swing_height"].params["target_height"] = 0.035
+
+    # === TERMINATIONS ===
+    # Terminate if the robot flips past ~65 deg
+    if "fell_over" in cfg.terminations:
+        cfg.terminations["fell_over"].params["limit_angle"] = math.radians(65.0)
+
+    # === EVENTS & DOMAIN RANDOMIZATION (Serial Bus Servo Focus) ===
+    if "reset_base" in cfg.events:
+        cfg.events["reset_base"].params["pose_range"]["z"] = (
+            ROSPUG_HOME_BASE_HEIGHT - 0.005,
+            ROSPUG_HOME_BASE_HEIGHT + 0.010,
+        )
+
+    if "foot_friction" in cfg.events:
+        cfg.events["foot_friction"].params["asset_cfg"].geom_names = ROSPUG_FOOT_GEOM_NAMES
+        cfg.events["foot_friction"].params["ranges"] = (0.4, 1.5)
+
+    # Wide friction/damping/armature DR to bridge the pre-BAM gap for 25 kg*cm bus servos
+    cfg.events["randomize_joint_friction"] = EventTermCfg(
+        func=dr.dof_frictionloss,
+        mode="reset",
+        params={
+            "asset_cfg": SceneEntityCfg("robot", joint_names=(r".*",)),
+            "operation": "scale",
+            "ranges": (0.5, 1.8),
+        },
+    )
+    cfg.events["randomize_joint_damping"] = EventTermCfg(
+        func=dr.dof_damping,
+        mode="reset",
+        params={
+            "asset_cfg": SceneEntityCfg("robot", joint_names=(r".*",)),
+            "operation": "scale",
+            "ranges": (0.6, 1.5),
+        },
+    )
+    cfg.events["randomize_armature"] = EventTermCfg(
+        func=dr.joint_armature,
+        mode="reset",
+        params={
+            "asset_cfg": SceneEntityCfg("robot", joint_names=(r".*",)),
+            "operation": "scale",
+            "ranges": (0.8, 1.2),
+        },
+    )
+    cfg.events["randomize_mass"] = EventTermCfg(
+        func=dr.body_mass,
+        mode="reset",
+        params={
+            "asset_cfg": SceneEntityCfg("robot", body_names=("base_link",)),
+            "operation": "scale",
+            "ranges": (0.85, 1.15),
+        },
+    )
+    cfg.events["randomize_com"] = EventTermCfg(
+        func=dr.body_com_offset,
+        mode="reset",
+        params={
+            "asset_cfg": SceneEntityCfg("robot", body_names=("base_link",)),
+            "ranges": ((-0.015, 0.015), (-0.010, 0.010), (-0.010, 0.010)),
+        },
+    )
+    cfg.events["push_robot"] = EventTermCfg(
+        func=mdp.push_by_setting_velocity,
+        mode="interval",
+        interval_range_s=(4.0, 8.0),
+        params={
+            "velocity_range": {
+                "x": (-0.35, 0.35),
+                "y": (-0.25, 0.25),
+            },
+        },
+    )
+
+    # === OBSERVATIONS (45-D Actor, Privileged Critic) ===
+    del cfg.observations["actor"].terms["base_lin_vel"]
+    del cfg.observations["actor"].terms["height_scan"]
+    del cfg.observations["critic"].terms["height_scan"]
+
+    cfg.observations["critic"].terms["base_lin_vel"] = ObservationTermCfg(
+        func=mdp.base_lin_vel,
+        scale=1.0,
+    )
+
+    for _term, _safe in (
+        ("foot_contact_forces", microduck_mdp.foot_contact_forces_safe),
+        ("foot_height", microduck_mdp.foot_height_safe),
+        ("foot_air_time", microduck_mdp.foot_air_time_safe),
+    ):
+        if _term in cfg.observations["critic"].terms:
+            cfg.observations["critic"].terms[_term].func = _safe
+
+    # Realistic serial-bus-servo + IMU observation noise & latency
+    cfg.observations["actor"].terms["base_ang_vel"] = deepcopy(
+        cfg.observations["actor"].terms["base_ang_vel"]
+    )
+    cfg.observations["actor"].terms["projected_gravity"] = deepcopy(
+        cfg.observations["actor"].terms["projected_gravity"]
+    )
+    cfg.observations["actor"].terms["joint_pos"] = deepcopy(
+        cfg.observations["actor"].terms["joint_pos"]
+    )
+    cfg.observations["actor"].terms["joint_vel"] = deepcopy(
+        cfg.observations["actor"].terms["joint_vel"]
+    )
+
+    cfg.observations["actor"].terms["base_ang_vel"].noise = Unoise(n_min=-0.06, n_max=0.06)
+    cfg.observations["actor"].terms["projected_gravity"].noise = Unoise(n_min=-0.03, n_max=0.03)
+    cfg.observations["actor"].terms["joint_pos"].noise = Unoise(n_min=-0.015, n_max=0.015)
+    # Larger joint_vel noise + 1-step lag because serial bus servos often compute velocity via finite diff
+    cfg.observations["actor"].terms["joint_vel"].noise = Unoise(n_min=-0.50, n_max=0.50)
+    cfg.observations["actor"].terms["joint_vel"].delay_min_lag = 1
+    cfg.observations["actor"].terms["joint_vel"].delay_max_lag = 1
+    cfg.observations["actor"].terms["joint_vel"].delay_update_period = 0
+
+    cfg.observations["actor"].terms["base_ang_vel"].delay_min_lag = 0
+    cfg.observations["actor"].terms["base_ang_vel"].delay_max_lag = 1
+    cfg.observations["actor"].terms["base_ang_vel"].delay_update_period = 64
+
+    cfg.observations["actor"].terms["projected_gravity"].delay_min_lag = 0
+    cfg.observations["actor"].terms["projected_gravity"].delay_max_lag = 1
+    cfg.observations["actor"].terms["projected_gravity"].delay_update_period = 64
+
+    # IMU mounting-angle DR (±5 deg)
+    cfg.observations["actor"].terms["base_ang_vel"].func = microduck_mdp.base_ang_vel_imu_misaligned
+    cfg.observations["actor"].terms["base_ang_vel"].params = {"max_angle_deg": 5.0}
+    cfg.observations["actor"].terms["projected_gravity"].func = microduck_mdp.projected_gravity_imu_misaligned
+    cfg.observations["actor"].terms["projected_gravity"].params = {"max_angle_deg": 5.0}
+
+    # Encoder zero-offset bias DR (±1.2 deg)
+    if "encoder_bias" in cfg.events:
+        cfg.events["encoder_bias"].params["bias_range"] = (-0.02, 0.02)
+        cfg.observations["actor"].terms["joint_pos"].params["biased"] = True
+        cfg.observations["critic"].terms["joint_pos"].params["biased"] = False
+
+    # === COMMANDS ===
+    command: UniformVelocityCommandCfg = deepcopy(cfg.commands["twist"])
+    cfg.commands["twist"] = command
+    command.rel_standing_envs = 0.05
+    command.rel_heading_envs = 0.0
+    # Modest, hardware-safe velocity ranges for a 2.6 kg bus-servo quadruped
+    command.ranges.lin_vel_x = (-0.5, 0.6)
+    command.ranges.lin_vel_y = (-0.3, 0.3)
+    command.ranges.ang_vel_z = (-1.2, 1.2)
+    command.viz.z_offset = 0.5
+    cfg.commands["twist"] = microduck_mdp.VelocityCommandCommandOnlyCfg(**vars(command))
+    cfg.commands["twist"].rel_turn_in_place_envs = 0.15
+
+    # === TERRAIN ===
+    if not rough:
+        cfg.scene.terrain.terrain_type = "plane"
+        cfg.scene.terrain.terrain_generator = None
+        cfg.curriculum.pop("terrain_levels", None)
+    else:
+        cfg.scene.terrain.terrain_type = "generator"
+        cfg.scene.terrain.terrain_generator = deepcopy(ROSPUG_ROUGH_TERRAINS_CFG)
+        cfg.scene.spec_fn = _soften_terrain_contacts
+        cfg.sim.nconmax = 200
+        cfg.sim.mujoco.iterations = 30
+        cfg.sim.mujoco.ls_iterations = 50
+        if play:
+            cfg.scene.terrain.terrain_generator.curriculum = False
+            cfg.scene.terrain.terrain_generator.num_cols = 5
+            cfg.scene.terrain.terrain_generator.num_rows = 5
+
+    # === CURRICULUM ===
+    cfg.curriculum.pop("command_vel", None)
+    cfg.curriculum["action_rate_weight"] = CurriculumTermCfg(
+        func=microduck_mdp.reward_weight,
+        params={
+            "reward_name": "action_rate_l2",
+            "weight_stages": [
+                {"step": 0, "weight": -0.1},
+                {"step": 500 * NUM_STEPS_PER_ENV, "weight": -0.25},
+                {"step": 1000 * NUM_STEPS_PER_ENV, "weight": -0.5},
+                {"step": 1500 * NUM_STEPS_PER_ENV, "weight": -0.8},
+                {"step": 2500 * NUM_STEPS_PER_ENV, "weight": -1.2},
+            ],
+        },
+    )
+    cfg.curriculum["standing_envs"] = CurriculumTermCfg(
+        func=microduck_mdp.standing_envs_curriculum,
+        params={
+            "command_name": "twist",
+            "standing_stages": [
+                {"step": 0, "rel_standing_envs": 0.05},
+                {"step": 500 * NUM_STEPS_PER_ENV, "rel_standing_envs": 0.10},
+                {"step": 1500 * NUM_STEPS_PER_ENV, "rel_standing_envs": 0.20},
+            ],
+        },
+    )
+
+    if play:
+        cfg.events.pop("push_robot", None)
+        cfg.observations["actor"].enable_corruption = False
+
+    cfg.seed = 42
+    return cfg
+
+
+RospugRlCfg = RslRlOnPolicyRunnerCfg(
+    actor=RslRlModelCfg(
+        hidden_dims=(256, 128, 64),
+        activation="elu",
+        obs_normalization=True,
+        distribution_cfg={
+            "class_name": "GaussianDistribution",
+            "init_std": 1.0,
+            "std_type": "scalar",
+        },
+    ),
+    critic=RslRlModelCfg(
+        hidden_dims=(512, 256, 128),
+        activation="elu",
+        obs_normalization=True,
+    ),
+    algorithm=PpoWithSymmetryCfg(
+        value_loss_coef=1.0,
+        use_clipped_value_loss=True,
+        clip_param=0.2,
+        entropy_coef=0.01,
+        num_learning_epochs=5,
+        num_mini_batches=4,
+        learning_rate=1.0e-3,
+        schedule="adaptive",
+        gamma=0.99,
+        lam=0.95,
+        desired_kl=0.01,
+        max_grad_norm=1.0,
+        symmetry_cfg=deepcopy(ROSPUG_SYMMETRY_CFG),
+    ),
+    logger="tensorboard",
+    upload_model=False,
+    experiment_name="rospug_velocity",
+    run_name="rospug_12dof",
+    save_interval=250,
+    num_steps_per_env=NUM_STEPS_PER_ENV,
+    max_iterations=6_000,
+    seed=42,
+)

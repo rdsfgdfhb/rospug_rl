@@ -41,6 +41,7 @@ dependencies = [
 [project.entry-points."mjlab.tasks"]
 mjlab_microduck = "mjlab_microduck.tasks"
 wonderduck = "mjlab_microduck.wonderduck.tasks"
+rospug = "mjlab_microduck.rospug.tasks"
 
 [project.scripts]
 # This name collides with mjlab's `train` ON PURPOSE and must stay declared.

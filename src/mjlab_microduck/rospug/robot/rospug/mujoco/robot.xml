@@ -1,0 +1,237 @@
+<?xml version='1.0' encoding='utf-8'?>
+<!--
+  ROSPug 12-DoF Quadruped MuJoCo Model (adapted from rospug_description/urdf/rospug.urdf)
+
+  Physical parameters (user-provided):
+    - Total mass: 2.60 kg (base_link 1.40 kg + 4 x 0.30 kg legs)
+    - Battery: 11.1 V (3S LiPo)
+    - Servos: 12x 25 kg*cm serial bus servos (~2.45 N*m stall, ±1.95 N*m continuous RL cap)
+    - Kinematics: 4 legs x 3 DoF (hip_roll [X], thigh_pitch [Y], calf_pitch [Y])
+      Note: On the physical robot, the 3rd servo drives *_thigh_to_link1 through a 1:1
+      four-bar parallelogram linkage to pitch the calf. For fast, numerically stable
+      GPU training in MuJoCo Warp, this model uses the equivalent 3-DoF serial leg
+      while retaining link1/link2 visual geometry.
+    - Zero pose (qpos = 0) is the natural standing pose at base height ~0.188 m.
+-->
+<mujoco model="rospug">
+  <compiler angle="radian" meshdir="../meshes" autolimits="true" inertiafromgeom="false" fusestatic="false" />
+  <option timestep="0.005" integrator="implicitfast" />
+
+  <default>
+    <default class="visual">
+      <geom type="mesh" contype="0" conaffinity="0" group="2" density="0" />
+    </default>
+    <default class="collision">
+      <geom group="3" density="0" />
+    </default>
+    <default class="foot_collision">
+      <geom type="sphere" size="0.010" group="3" contype="1" conaffinity="1" condim="3" friction="1.0 0.005 0.0001" density="0" />
+    </default>
+    <default class="body_collision">
+      <geom group="3" contype="2" conaffinity="2" condim="1" density="0" />
+    </default>
+    <default class="bus_servo_joint">
+      <!-- High-ratio metal-gear serial bus servo baseline (domain-randomized during training) -->
+      <joint damping="0.15" frictionloss="0.12" armature="0.003" />
+    </default>
+  </default>
+
+  <asset>
+    <material name="chassis_dark" rgba="0.12 0.13 0.15 1" specular="0.3" shininess="0.2" />
+    <material name="accent_metal" rgba="0.25 0.28 0.32 1" specular="0.4" shininess="0.3" />
+    <material name="sensor_dark" rgba="0.06 0.06 0.08 1" specular="0.3" shininess="0.2" />
+    <material name="foot_rubber" rgba="0.08 0.08 0.08 1" />
+
+    <!-- Trunk and sensor visual meshes -->
+    <mesh name="base_link" file="base_link.stl" />
+    <mesh name="camera_base_link" file="camera_base_link.stl" />
+    <mesh name="controller" file="controller.stl" />
+    <mesh name="depth_camera_link1" file="depth_camera_link1.stl" />
+    <mesh name="depth_camera_link2" file="depth_camera_link2.stl" />
+    <mesh name="lidar" file="lidar.stl" />
+    <mesh name="rgb_camera_link" file="rgb_camera_link.stl" />
+    <mesh name="sensor_module" file="sensor_module.stl" />
+
+    <!-- Front-Left leg visual meshes -->
+    <mesh name="front_left_hip_link" file="front_left_hip_link.stl" />
+    <mesh name="front_left_thigh_link" file="front_left_thigh_link.stl" />
+    <mesh name="front_left_calf_link" file="front_left_calf_link.stl" />
+    <mesh name="front_left_link1" file="front_left_link1.stl" />
+    <mesh name="front_left_link2" file="front_left_link2.stl" />
+
+    <!-- Front-Right leg visual meshes -->
+    <mesh name="front_right_hip_link" file="front_right_hip_link.stl" />
+    <mesh name="front_right_thigh_link" file="front_right_thigh_link.stl" />
+    <mesh name="front_right_calf_link" file="front_right_calf_link.stl" />
+    <mesh name="front_right_link1" file="front_right_link1.stl" />
+    <mesh name="front_right_link2" file="front_right_link2.stl" />
+
+    <!-- Rear-Left leg visual meshes -->
+    <mesh name="rear_left_hip_link" file="rear_left_hip_link.stl" />
+    <mesh name="rear_left_thigh_link" file="rear_left_thigh_link.stl" />
+    <mesh name="rear_left_calf_link" file="rear_left_calf_link.stl" />
+    <mesh name="rear_left_link1" file="rear_left_link1.stl" />
+    <mesh name="rear_left_link2" file="rear_left_link2.stl" />
+
+    <!-- Rear-Right leg visual meshes -->
+    <mesh name="rear_right_hip_link" file="rear_right_hip_link.stl" />
+    <mesh name="rear_right_thigh_link" file="rear_right_thigh_link.stl" />
+    <mesh name="rear_right_calf_link" file="rear_right_calf_link.stl" />
+    <mesh name="rear_right_link1" file="rear_right_link1.stl" />
+    <mesh name="rear_right_link2" file="rear_right_link2.stl" />
+  </asset>
+
+  <worldbody>
+    <body name="base_link" pos="0 0 0.190">
+      <freejoint name="floating_base" />
+      <!-- 1.40 kg trunk + 3S 11.1V battery + Jetson/Pi + LiDAR + camera + 4 hip servos -->
+      <inertial pos="0.0 0.0 -0.010" mass="1.40" diaginertia="0.00211 0.01145 0.01167" />
+      <site name="imu" pos="0 0 0" size="0.008" rgba="1 0 0 1" />
+
+      <!-- Trunk & fixed payload visual meshes -->
+      <geom class="visual" mesh="base_link" material="chassis_dark" />
+      <geom class="visual" mesh="camera_base_link" pos="0.144559 -0.000001 -0.018605" material="sensor_dark" />
+      <geom class="visual" mesh="controller" pos="-0.004506 0.001535 0.020290" material="accent_metal" />
+      <geom class="visual" mesh="depth_camera_link1" pos="0.151657 -0.008980 -0.018602" material="sensor_dark" />
+      <geom class="visual" mesh="depth_camera_link2" pos="0.151613 0.008970 -0.018605" material="sensor_dark" />
+      <geom class="visual" mesh="lidar" pos="0.109305 0.0 0.025669" material="sensor_dark" />
+      <geom class="visual" mesh="rgb_camera_link" pos="0.151776 -0.000001 -0.031581" material="sensor_dark" />
+      <geom class="visual" mesh="sensor_module" pos="-0.100715 -0.000001 0.0" material="sensor_dark" />
+
+      <!-- Trunk collision primitive (for ground fall contact & self-collision detection) -->
+      <geom name="trunk_collision" type="box" pos="0.0 0.0 -0.012" size="0.155 0.048 0.045" group="3" contype="1" conaffinity="3" condim="1" density="0" />
+
+      <!-- ==================== FRONT LEFT LEG ==================== -->
+      <body name="front_left_hip_link" pos="0.088624 0.024282 -0.043609">
+        <inertial pos="0.005 0.030 0.005" mass="0.14" diaginertia="0.00012 0.00010 0.00014" />
+        <joint name="front_left_hip_roll" class="bus_servo_joint" type="hinge" axis="1 0 0" range="-0.55 0.55" />
+        <geom class="visual" mesh="front_left_hip_link" material="accent_metal" />
+        <geom name="front_left_hip_collision" class="body_collision" type="capsule" fromto="0 0 0 0 0.050 0" size="0.018" />
+
+        <body name="front_left_thigh_link" pos="0.0 0.050624 0.000004">
+          <inertial pos="-0.030 0.0 -0.029" mass="0.10" diaginertia="0.00008 0.00010 0.00008" />
+          <joint name="front_left_thigh_pitch" class="bus_servo_joint" type="hinge" axis="0 1 0" range="-1.20 1.20" />
+          <geom class="visual" mesh="front_left_thigh_link" material="chassis_dark" />
+          <geom class="visual" mesh="front_left_link1" pos="-0.015408 -0.000040 0.015896" material="accent_metal" />
+          <geom class="visual" mesh="front_left_link2" pos="-0.017938 0.019006 0.018424" material="accent_metal" />
+          <geom name="front_left_thigh_collision" class="body_collision" type="capsule" fromto="0 0 0 -0.059 0 -0.059" size="0.014" />
+
+          <body name="front_left_calf_link" pos="-0.059080 0.0 -0.058731">
+            <inertial pos="0.032 0.0 -0.038" mass="0.06" diaginertia="0.00005 0.00006 0.00002" />
+            <joint name="front_left_calf_pitch" class="bus_servo_joint" type="hinge" axis="0 1 0" range="-1.30 1.30" />
+            <geom class="visual" mesh="front_left_calf_link" material="chassis_dark" />
+            <geom name="front_left_calf_collision" class="body_collision" type="capsule" fromto="0 0 0 0.064 0 -0.068" size="0.009" />
+            <geom name="front_left_foot_collision" class="foot_collision" pos="0.071 0.0 -0.075" material="foot_rubber" />
+            <site name="front_left_foot" pos="0.071 0.0 -0.085" size="0.005" rgba="0 1 0 1" />
+          </body>
+        </body>
+      </body>
+
+      <!-- ==================== FRONT RIGHT LEG ==================== -->
+      <body name="front_right_hip_link" pos="0.088624 -0.024284 -0.043609">
+        <inertial pos="0.005 -0.030 0.005" mass="0.14" diaginertia="0.00012 0.00010 0.00014" />
+        <joint name="front_right_hip_roll" class="bus_servo_joint" type="hinge" axis="1 0 0" range="-0.55 0.55" />
+        <geom class="visual" mesh="front_right_hip_link" material="accent_metal" />
+        <geom name="front_right_hip_collision" class="body_collision" type="capsule" fromto="0 0 0 0 -0.050 0" size="0.018" />
+
+        <body name="front_right_thigh_link" pos="0.0 -0.050558 0.000004">
+          <inertial pos="-0.030 0.0 -0.029" mass="0.10" diaginertia="0.00008 0.00010 0.00008" />
+          <joint name="front_right_thigh_pitch" class="bus_servo_joint" type="hinge" axis="0 1 0" range="-1.20 1.20" />
+          <geom class="visual" mesh="front_right_thigh_link" material="chassis_dark" />
+          <geom class="visual" mesh="front_right_link1" pos="-0.015408 -0.000017 0.015896" material="accent_metal" />
+          <geom class="visual" mesh="front_right_link2" pos="-0.017938 -0.019067 0.018424" material="accent_metal" />
+          <geom name="front_right_thigh_collision" class="body_collision" type="capsule" fromto="0 0 0 -0.059 0 -0.059" size="0.014" />
+
+          <body name="front_right_calf_link" pos="-0.059080 0.0 -0.058731">
+            <inertial pos="0.032 0.0 -0.038" mass="0.06" diaginertia="0.00005 0.00006 0.00002" />
+            <joint name="front_right_calf_pitch" class="bus_servo_joint" type="hinge" axis="0 1 0" range="-1.30 1.30" />
+            <geom class="visual" mesh="front_right_calf_link" material="chassis_dark" />
+            <geom name="front_right_calf_collision" class="body_collision" type="capsule" fromto="0 0 0 0.064 0 -0.068" size="0.009" />
+            <geom name="front_right_foot_collision" class="foot_collision" pos="0.071 0.0 -0.075" material="foot_rubber" />
+            <site name="front_right_foot" pos="0.071 0.0 -0.085" size="0.005" rgba="0 1 0 1" />
+          </body>
+        </body>
+      </body>
+
+      <!-- ==================== REAR LEFT LEG ==================== -->
+      <body name="rear_left_hip_link" pos="-0.111187 0.024281 -0.043605">
+        <inertial pos="0.005 0.030 0.005" mass="0.14" diaginertia="0.00012 0.00010 0.00014" />
+        <joint name="rear_left_hip_roll" class="bus_servo_joint" type="hinge" axis="1 0 0" range="-0.55 0.55" />
+        <geom class="visual" mesh="rear_left_hip_link" material="accent_metal" />
+        <geom name="rear_left_hip_collision" class="body_collision" type="capsule" fromto="0 0 0 0 0.050 0" size="0.018" />
+
+        <body name="rear_left_thigh_link" pos="0.0 0.050558 0.000003">
+          <inertial pos="-0.030 0.0 -0.029" mass="0.10" diaginertia="0.00008 0.00010 0.00008" />
+          <joint name="rear_left_thigh_pitch" class="bus_servo_joint" type="hinge" axis="0 1 0" range="-1.20 1.20" />
+          <geom class="visual" mesh="rear_left_thigh_link" material="chassis_dark" />
+          <geom class="visual" mesh="rear_left_link1" pos="-0.015243 0.000048 0.015933" material="accent_metal" />
+          <geom class="visual" mesh="rear_left_link2" pos="-0.017773 0.019095 0.018460" material="accent_metal" />
+          <geom name="rear_left_thigh_collision" class="body_collision" type="capsule" fromto="0 0 0 -0.059 0 -0.059" size="0.014" />
+
+          <body name="rear_left_calf_link" pos="-0.059080 0.0 -0.058730">
+            <inertial pos="0.032 0.0 -0.038" mass="0.06" diaginertia="0.00005 0.00006 0.00002" />
+            <joint name="rear_left_calf_pitch" class="bus_servo_joint" type="hinge" axis="0 1 0" range="-1.30 1.30" />
+            <geom class="visual" mesh="rear_left_calf_link" material="chassis_dark" />
+            <geom name="rear_left_calf_collision" class="body_collision" type="capsule" fromto="0 0 0 0.064 0 -0.068" size="0.009" />
+            <geom name="rear_left_foot_collision" class="foot_collision" pos="0.071 0.0 -0.075" material="foot_rubber" />
+            <site name="rear_left_foot" pos="0.071 0.0 -0.085" size="0.005" rgba="0 1 0 1" />
+          </body>
+        </body>
+      </body>
+
+      <!-- ==================== REAR RIGHT LEG ==================== -->
+      <body name="rear_right_hip_link" pos="-0.111187 -0.024282 -0.043605">
+        <inertial pos="0.005 -0.030 0.005" mass="0.14" diaginertia="0.00012 0.00010 0.00014" />
+        <joint name="rear_right_hip_roll" class="bus_servo_joint" type="hinge" axis="1 0 0" range="-0.55 0.55" />
+        <geom class="visual" mesh="rear_right_hip_link" material="accent_metal" />
+        <geom name="rear_right_hip_collision" class="body_collision" type="capsule" fromto="0 0 0 0 -0.050 0" size="0.018" />
+
+        <body name="rear_right_thigh_link" pos="0.0 -0.050561 0.000003">
+          <inertial pos="-0.030 0.0 -0.029" mass="0.10" diaginertia="0.00008 0.00010 0.00008" />
+          <joint name="rear_right_thigh_pitch" class="bus_servo_joint" type="hinge" axis="0 1 0" range="-1.20 1.20" />
+          <geom class="visual" mesh="rear_right_thigh_link" material="chassis_dark" />
+          <geom class="visual" mesh="rear_right_link1" pos="-0.015243 -0.000037 0.015933" material="accent_metal" />
+          <geom class="visual" mesh="rear_right_link2" pos="-0.017773 -0.019087 0.018460" material="accent_metal" />
+          <geom name="rear_right_thigh_collision" class="body_collision" type="capsule" fromto="0 0 0 -0.059 0 -0.059" size="0.014" />
+
+          <body name="rear_right_calf_link" pos="-0.059080 0.0 -0.058730">
+            <inertial pos="0.032 0.0 -0.038" mass="0.06" diaginertia="0.00005 0.00006 0.00002" />
+            <joint name="rear_right_calf_pitch" class="bus_servo_joint" type="hinge" axis="0 1 0" range="-1.30 1.30" />
+            <geom class="visual" mesh="rear_right_calf_link" material="chassis_dark" />
+            <geom name="rear_right_calf_collision" class="body_collision" type="capsule" fromto="0 0 0 0.064 0 -0.068" size="0.009" />
+            <geom name="rear_right_foot_collision" class="foot_collision" pos="0.071 0.0 -0.075" material="foot_rubber" />
+            <site name="rear_right_foot" pos="0.071 0.0 -0.085" size="0.005" rgba="0 1 0 1" />
+          </body>
+        </body>
+      </body>
+    </body>
+  </worldbody>
+
+  <!-- 12x 25 kg*cm (2.45 N*m stall, ±1.95 N*m continuous RL cap) 11.1V serial bus servos -->
+  <actuator>
+    <position name="front_left_hip_roll" joint="front_left_hip_roll" kp="18.0" kv="0.6" ctrlrange="-0.55 0.55" forcerange="-1.95 1.95" />
+    <position name="front_left_thigh_pitch" joint="front_left_thigh_pitch" kp="18.0" kv="0.6" ctrlrange="-1.20 1.20" forcerange="-1.95 1.95" />
+    <position name="front_left_calf_pitch" joint="front_left_calf_pitch" kp="18.0" kv="0.6" ctrlrange="-1.30 1.30" forcerange="-1.95 1.95" />
+
+    <position name="front_right_hip_roll" joint="front_right_hip_roll" kp="18.0" kv="0.6" ctrlrange="-0.55 0.55" forcerange="-1.95 1.95" />
+    <position name="front_right_thigh_pitch" joint="front_right_thigh_pitch" kp="18.0" kv="0.6" ctrlrange="-1.20 1.20" forcerange="-1.95 1.95" />
+    <position name="front_right_calf_pitch" joint="front_right_calf_pitch" kp="18.0" kv="0.6" ctrlrange="-1.30 1.30" forcerange="-1.95 1.95" />
+
+    <position name="rear_left_hip_roll" joint="rear_left_hip_roll" kp="18.0" kv="0.6" ctrlrange="-0.55 0.55" forcerange="-1.95 1.95" />
+    <position name="rear_left_thigh_pitch" joint="rear_left_thigh_pitch" kp="18.0" kv="0.6" ctrlrange="-1.20 1.20" forcerange="-1.95 1.95" />
+    <position name="rear_left_calf_pitch" joint="rear_left_calf_pitch" kp="18.0" kv="0.6" ctrlrange="-1.30 1.30" forcerange="-1.95 1.95" />
+
+    <position name="rear_right_hip_roll" joint="rear_right_hip_roll" kp="18.0" kv="0.6" ctrlrange="-0.55 0.55" forcerange="-1.95 1.95" />
+    <position name="rear_right_thigh_pitch" joint="rear_right_thigh_pitch" kp="18.0" kv="0.6" ctrlrange="-1.20 1.20" forcerange="-1.95 1.95" />
+    <position name="rear_right_calf_pitch" joint="rear_right_calf_pitch" kp="18.0" kv="0.6" ctrlrange="-1.30 1.30" forcerange="-1.95 1.95" />
+  </actuator>
+
+  <sensor>
+    <framequat name="orientation" objtype="site" objname="imu" />
+    <gyro name="angular-velocity" site="imu" />
+    <gyro name="imu_ang_vel" site="imu" />
+    <velocimeter name="imu_lin_vel" site="imu" />
+    <accelerometer name="imu_accel" site="imu" />
+    <subtreeangmom name="root_angmom" body="base_link" />
+  </sensor>
+</mujoco>
