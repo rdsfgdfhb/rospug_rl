@@ -17,6 +17,7 @@ from __future__ import annotations
 from copy import deepcopy
 import math
 
+import torch
 import mjlab.terrains as terrain_gen
 from mjlab.envs import ManagerBasedRlEnvCfg
 from mjlab.envs.mdp import dr
@@ -26,6 +27,7 @@ from mjlab.managers import (
     EventTermCfg,
     ObservationTermCfg,
     RewardTermCfg,
+    TerminationTermCfg,
 )
 from mjlab.managers.scene_entity_config import SceneEntityCfg
 from mjlab.rl import RslRlModelCfg, RslRlOnPolicyRunnerCfg
@@ -54,6 +56,29 @@ from .symmetry import PpoWithSymmetryCfg, ROSPUG_SYMMETRY_CFG
 
 
 NUM_STEPS_PER_ENV = 24
+
+
+def base_height_gaussian(
+    env,
+    target_height: float,
+    std: float = 0.025,
+    asset_cfg: SceneEntityCfg = SceneEntityCfg("robot"),
+) -> torch.Tensor:
+    """Reward keeping the trunk near the nominal standing height above terrain."""
+    asset = env.scene[asset_cfg.name]
+    height = asset.data.root_link_pos_w[:, 2] - env.scene.env_origins[:, 2]
+    return torch.exp(-torch.square((height - target_height) / std))
+
+
+def base_collapsed(
+    env,
+    min_height: float = 0.135,
+    asset_cfg: SceneEntityCfg = SceneEntityCfg("robot"),
+) -> torch.Tensor:
+    """Terminate if the robot collapses its legs / sits on its belly."""
+    asset = env.scene[asset_cfg.name]
+    height = asset.data.root_link_pos_w[:, 2] - env.scene.env_origins[:, 2]
+    return height < min_height
 
 ROSPUG_ROUGH_TERRAINS_CFG = TerrainGeneratorCfg(
     size=(8.0, 8.0),
@@ -98,9 +123,9 @@ def make_rospug_velocity_env_cfg(
         r".*calf_pitch.*": 0.15,
     }
     std_walking = {
-        r".*hip_roll.*": 0.15,
-        r".*thigh_pitch.*": 0.40,
-        r".*calf_pitch.*": 0.45,
+        r".*hip_roll.*": 0.20,
+        r".*thigh_pitch.*": 0.60,
+        r".*calf_pitch.*": 0.65,
     }
 
     site_names = list(ROSPUG_FOOT_SITE_NAMES)
@@ -161,11 +186,17 @@ def make_rospug_velocity_env_cfg(
     cfg.rewards["pose"].params["std_running"] = std_walking
     cfg.rewards["pose"].params["asset_cfg"] = SceneEntityCfg("robot", joint_names=(r".*",))
     cfg.rewards["pose"].params["walking_threshold"] = 0.02
-    cfg.rewards["pose"].weight = 1.0
+    cfg.rewards["pose"].weight = 0.5
 
     cfg.rewards["upright"].params["asset_cfg"].body_names = ("base_link",)
-    cfg.rewards["upright"].weight = 2.0
+    cfg.rewards["upright"].weight = 1.0
     cfg.rewards["upright"].params["std"] = math.sqrt(0.08)
+
+    cfg.rewards["base_height"] = RewardTermCfg(
+        func=base_height_gaussian,
+        weight=1.5,
+        params={"target_height": 0.185, "std": 0.025},
+    )
 
     cfg.rewards["body_ang_vel"].params["asset_cfg"].body_names = ("base_link",)
     cfg.rewards["body_ang_vel"].weight = -0.05
@@ -186,17 +217,17 @@ def make_rospug_velocity_env_cfg(
     )
 
     # Quadruped trot air-time window (~0.10-0.25 s per swing phase)
-    cfg.rewards["air_time"].weight = 1.5
+    cfg.rewards["air_time"].weight = 2.0
     cfg.rewards["air_time"].params["command_threshold"] = 0.02
     cfg.rewards["air_time"].params["threshold_min"] = 0.10
     cfg.rewards["air_time"].params["threshold_max"] = 0.25
 
-    cfg.rewards["track_linear_velocity"].weight = 2.5
-    cfg.rewards["track_linear_velocity"].params["std"] = math.sqrt(0.15)
-    cfg.rewards["track_angular_velocity"].weight = 1.5
+    cfg.rewards["track_linear_velocity"].weight = 4.0
+    cfg.rewards["track_linear_velocity"].params["std"] = math.sqrt(0.20)
+    cfg.rewards["track_angular_velocity"].weight = 2.0
     cfg.rewards["track_angular_velocity"].params["std"] = math.sqrt(0.4)
 
-    cfg.rewards["action_rate_l2"].weight = -0.1
+    cfg.rewards["action_rate_l2"].weight = -0.02
 
     cfg.rewards["foot_clearance"].params["command_threshold"] = 0.02
     cfg.rewards["foot_clearance"].params["target_height"] = 0.035
@@ -205,9 +236,13 @@ def make_rospug_velocity_env_cfg(
     cfg.rewards["foot_swing_height"].params["target_height"] = 0.035
 
     # === TERMINATIONS ===
-    # Terminate if the robot flips past ~65 deg
+    # Terminate if the robot flips past ~60 deg OR collapses below 0.135 m
     if "fell_over" in cfg.terminations:
-        cfg.terminations["fell_over"].params["limit_angle"] = math.radians(65.0)
+        cfg.terminations["fell_over"].params["limit_angle"] = math.radians(60.0)
+    cfg.terminations["base_collapsed"] = TerminationTermCfg(
+        func=base_collapsed,
+        params={"min_height": 0.135},
+    )
 
     # === EVENTS & DOMAIN RANDOMIZATION (Serial Bus Servo Focus) ===
     if "reset_base" in cfg.events:
@@ -375,11 +410,11 @@ def make_rospug_velocity_env_cfg(
         params={
             "reward_name": "action_rate_l2",
             "weight_stages": [
-                {"step": 0, "weight": -0.1},
-                {"step": 500 * NUM_STEPS_PER_ENV, "weight": -0.25},
-                {"step": 1000 * NUM_STEPS_PER_ENV, "weight": -0.5},
-                {"step": 1500 * NUM_STEPS_PER_ENV, "weight": -0.8},
-                {"step": 2500 * NUM_STEPS_PER_ENV, "weight": -1.2},
+                {"step": 0, "weight": -0.02},
+                {"step": 500 * NUM_STEPS_PER_ENV, "weight": -0.05},
+                {"step": 1500 * NUM_STEPS_PER_ENV, "weight": -0.10},
+                {"step": 3000 * NUM_STEPS_PER_ENV, "weight": -0.20},
+                {"step": 5000 * NUM_STEPS_PER_ENV, "weight": -0.30},
             ],
         },
     )

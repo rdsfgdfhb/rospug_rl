@@ -32,7 +32,7 @@
     </default>
     <default class="bus_servo_joint">
       <!-- High-ratio metal-gear serial bus servo baseline (domain-randomized during training) -->
-      <joint damping="0.15" frictionloss="0.12" armature="0.003" />
+      <joint damping="0.10" frictionloss="0.08" armature="0.003" />
     </default>
   </default>
 
@@ -207,23 +207,23 @@
     </body>
   </worldbody>
 
-  <!-- 12x 25 kg*cm (2.45 N*m stall, ±1.95 N*m continuous RL cap) 11.1V serial bus servos -->
+  <!-- 12x 25 kg*cm (2.45 N*m stall, ±2.20 N*m RL cap) 11.1V serial bus servos -->
   <actuator>
-    <position name="front_left_hip_roll" joint="front_left_hip_roll" kp="18.0" kv="0.6" ctrlrange="-0.55 0.55" forcerange="-1.95 1.95" />
-    <position name="front_left_thigh_pitch" joint="front_left_thigh_pitch" kp="18.0" kv="0.6" ctrlrange="-1.20 1.20" forcerange="-1.95 1.95" />
-    <position name="front_left_calf_pitch" joint="front_left_calf_pitch" kp="18.0" kv="0.6" ctrlrange="-1.30 1.30" forcerange="-1.95 1.95" />
+    <position name="front_left_hip_roll" joint="front_left_hip_roll" kp="40.0" kv="1.0" ctrlrange="-0.55 0.55" forcerange="-2.20 2.20" />
+    <position name="front_left_thigh_pitch" joint="front_left_thigh_pitch" kp="40.0" kv="1.0" ctrlrange="-1.20 1.20" forcerange="-2.20 2.20" />
+    <position name="front_left_calf_pitch" joint="front_left_calf_pitch" kp="40.0" kv="1.0" ctrlrange="-1.30 1.30" forcerange="-2.20 2.20" />
 
-    <position name="front_right_hip_roll" joint="front_right_hip_roll" kp="18.0" kv="0.6" ctrlrange="-0.55 0.55" forcerange="-1.95 1.95" />
-    <position name="front_right_thigh_pitch" joint="front_right_thigh_pitch" kp="18.0" kv="0.6" ctrlrange="-1.20 1.20" forcerange="-1.95 1.95" />
-    <position name="front_right_calf_pitch" joint="front_right_calf_pitch" kp="18.0" kv="0.6" ctrlrange="-1.30 1.30" forcerange="-1.95 1.95" />
+    <position name="front_right_hip_roll" joint="front_right_hip_roll" kp="40.0" kv="1.0" ctrlrange="-0.55 0.55" forcerange="-2.20 2.20" />
+    <position name="front_right_thigh_pitch" joint="front_right_thigh_pitch" kp="40.0" kv="1.0" ctrlrange="-1.20 1.20" forcerange="-2.20 2.20" />
+    <position name="front_right_calf_pitch" joint="front_right_calf_pitch" kp="40.0" kv="1.0" ctrlrange="-1.30 1.30" forcerange="-2.20 2.20" />
 
-    <position name="rear_left_hip_roll" joint="rear_left_hip_roll" kp="18.0" kv="0.6" ctrlrange="-0.55 0.55" forcerange="-1.95 1.95" />
-    <position name="rear_left_thigh_pitch" joint="rear_left_thigh_pitch" kp="18.0" kv="0.6" ctrlrange="-1.20 1.20" forcerange="-1.95 1.95" />
-    <position name="rear_left_calf_pitch" joint="rear_left_calf_pitch" kp="18.0" kv="0.6" ctrlrange="-1.30 1.30" forcerange="-1.95 1.95" />
+    <position name="rear_left_hip_roll" joint="rear_left_hip_roll" kp="40.0" kv="1.0" ctrlrange="-0.55 0.55" forcerange="-2.20 2.20" />
+    <position name="rear_left_thigh_pitch" joint="rear_left_thigh_pitch" kp="40.0" kv="1.0" ctrlrange="-1.20 1.20" forcerange="-2.20 2.20" />
+    <position name="rear_left_calf_pitch" joint="rear_left_calf_pitch" kp="40.0" kv="1.0" ctrlrange="-1.30 1.30" forcerange="-2.20 2.20" />
 
-    <position name="rear_right_hip_roll" joint="rear_right_hip_roll" kp="18.0" kv="0.6" ctrlrange="-0.55 0.55" forcerange="-1.95 1.95" />
-    <position name="rear_right_thigh_pitch" joint="rear_right_thigh_pitch" kp="18.0" kv="0.6" ctrlrange="-1.20 1.20" forcerange="-1.95 1.95" />
-    <position name="rear_right_calf_pitch" joint="rear_right_calf_pitch" kp="18.0" kv="0.6" ctrlrange="-1.30 1.30" forcerange="-1.95 1.95" />
+    <position name="rear_right_hip_roll" joint="rear_right_hip_roll" kp="40.0" kv="1.0" ctrlrange="-0.55 0.55" forcerange="-2.20 2.20" />
+    <position name="rear_right_thigh_pitch" joint="rear_right_thigh_pitch" kp="40.0" kv="1.0" ctrlrange="-1.20 1.20" forcerange="-2.20 2.20" />
+    <position name="rear_right_calf_pitch" joint="rear_right_calf_pitch" kp="40.0" kv="1.0" ctrlrange="-1.30 1.30" forcerange="-2.20 2.20" />
   </actuator>
 
   <sensor>
