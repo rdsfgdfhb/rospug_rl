@@ -89,30 +89,32 @@ def base_collapsed(
     return height < min_height
 
 ROSPUG_ROUGH_TERRAINS_CFG = TerrainGeneratorCfg(
-    size=(8.0, 8.0),
-    border_width=20.0,
-    num_rows=10,
-    num_cols=20,
+    # Sized for 12 GB Colab host RAM (~12x fewer geoms than 10x20x8m) while
+    # keeping all 4 terrain types and 6 progressive difficulty curriculum rows.
+    size=(6.0, 6.0),
+    border_width=10.0,
+    num_rows=6,
+    num_cols=8,
     sub_terrains={
         "flat": terrain_gen.BoxFlatTerrainCfg(proportion=0.25),
         "pyramid_stairs": terrain_gen.BoxPyramidStairsTerrainCfg(
             proportion=0.25,
             step_height_range=(0.0, 0.025),  # up to 2.5 cm for ~19 cm standing height
-            step_width=0.18,
-            platform_width=2.0,
-            border_width=1.0,
+            step_width=0.22,
+            platform_width=1.6,
+            border_width=0.8,
         ),
         "random_grid": terrain_gen.BoxRandomGridTerrainCfg(
             proportion=0.30,
-            grid_width=0.45,
+            grid_width=0.55,  # 10x10 = 100 boxes/patch (5.5m + 0.5m border = 6.0m)
             grid_height_range=(0.0, 0.018),  # up to 1.8 cm uneven cobblestones
-            platform_width=1.5,
+            platform_width=1.4,
         ),
         "pyramid_slope": terrain_gen.HfPyramidSlopedTerrainCfg(
             proportion=0.20,
             slope_range=(0.03, 0.14),
-            platform_width=2.0,
-            vertical_scale=0.001,
+            platform_width=1.6,
+            vertical_scale=0.002,
         ),
     },
     add_lights=False,
