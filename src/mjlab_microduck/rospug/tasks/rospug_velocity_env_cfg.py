@@ -58,26 +58,34 @@ from .symmetry import PpoWithSymmetryCfg, ROSPUG_SYMMETRY_CFG
 NUM_STEPS_PER_ENV = 24
 
 
+def _height_above_feet(
+    env,
+    asset_cfg: SceneEntityCfg,
+) -> torch.Tensor:
+    """Trunk vertical height above the lowest foot site (works on flat, stairs & slopes)."""
+    asset = env.scene[asset_cfg.name]
+    foot_z = asset.data.site_pos_w[:, asset_cfg.site_ids, 2].amin(dim=1)
+    return asset.data.root_link_pos_w[:, 2] - foot_z
+
+
 def base_height_gaussian(
     env,
     target_height: float,
     std: float = 0.025,
-    asset_cfg: SceneEntityCfg = SceneEntityCfg("robot"),
+    asset_cfg: SceneEntityCfg = SceneEntityCfg("robot", site_names=ROSPUG_FOOT_SITE_NAMES),
 ) -> torch.Tensor:
-    """Reward keeping the trunk near the nominal standing height above terrain."""
-    asset = env.scene[asset_cfg.name]
-    height = asset.data.root_link_pos_w[:, 2] - env.scene.env_origins[:, 2]
+    """Reward keeping the trunk near the nominal standing height above the local ground."""
+    height = _height_above_feet(env, asset_cfg)
     return torch.exp(-torch.square((height - target_height) / std))
 
 
 def base_collapsed(
     env,
-    min_height: float = 0.135,
-    asset_cfg: SceneEntityCfg = SceneEntityCfg("robot"),
+    min_height: float = 0.145,
+    asset_cfg: SceneEntityCfg = SceneEntityCfg("robot", site_names=ROSPUG_FOOT_SITE_NAMES),
 ) -> torch.Tensor:
     """Terminate if the robot collapses its legs / sits on its belly."""
-    asset = env.scene[asset_cfg.name]
-    height = asset.data.root_link_pos_w[:, 2] - env.scene.env_origins[:, 2]
+    height = _height_above_feet(env, asset_cfg)
     return height < min_height
 
 ROSPUG_ROUGH_TERRAINS_CFG = TerrainGeneratorCfg(
@@ -195,7 +203,11 @@ def make_rospug_velocity_env_cfg(
     cfg.rewards["base_height"] = RewardTermCfg(
         func=base_height_gaussian,
         weight=1.5,
-        params={"target_height": 0.185, "std": 0.020},
+        params={
+            "target_height": 0.185,
+            "std": 0.020,
+            "asset_cfg": SceneEntityCfg("robot", site_names=ROSPUG_FOOT_SITE_NAMES),
+        },
     )
 
     cfg.rewards["body_ang_vel"].params["asset_cfg"].body_names = ("base_link",)
@@ -236,12 +248,15 @@ def make_rospug_velocity_env_cfg(
     cfg.rewards["foot_swing_height"].params["target_height"] = 0.030
 
     # === TERMINATIONS ===
-    # Terminate if the robot tilts past 35 deg (blocks wheelies) OR collapses below 0.145 m
+    # Terminate if the robot tilts past 35 deg (45 deg on rough slopes/stairs) OR collapses
     if "fell_over" in cfg.terminations:
-        cfg.terminations["fell_over"].params["limit_angle"] = math.radians(35.0)
+        cfg.terminations["fell_over"].params["limit_angle"] = math.radians(45.0 if rough else 35.0)
     cfg.terminations["base_collapsed"] = TerminationTermCfg(
         func=base_collapsed,
-        params={"min_height": 0.145},
+        params={
+            "min_height": 0.135 if rough else 0.145,
+            "asset_cfg": SceneEntityCfg("robot", site_names=ROSPUG_FOOT_SITE_NAMES),
+        },
     )
 
     # === EVENTS & DOMAIN RANDOMIZATION (Serial Bus Servo Focus) ===
