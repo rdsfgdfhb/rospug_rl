@@ -104,13 +104,13 @@
       <!-- ==================== FRONT LEFT LEG ==================== -->
       <body name="front_left_hip_link" pos="0.088624 0.024282 -0.043609">
         <inertial pos="0.005 0.030 0.005" mass="0.14" diaginertia="0.00012 0.00010 0.00014" />
-        <joint name="front_left_hip_roll" class="bus_servo_joint" type="hinge" axis="1 0 0" range="-0.55 0.55" />
+        <joint name="front_left_hip_roll" class="bus_servo_joint" type="hinge" axis="1 0 0" range="-0.45 0.45" />
         <geom class="visual" mesh="front_left_hip_link" material="accent_metal" />
         <geom name="front_left_hip_collision" class="body_collision" type="capsule" fromto="0 0 0 0 0.050 0" size="0.018" />
 
         <body name="front_left_thigh_link" pos="0.0 0.050624 0.000004">
           <inertial pos="-0.030 0.0 -0.029" mass="0.10" diaginertia="0.00008 0.00010 0.00008" />
-          <joint name="front_left_thigh_pitch" class="bus_servo_joint" type="hinge" axis="0 1 0" range="-1.20 1.20" />
+          <joint name="front_left_thigh_pitch" class="bus_servo_joint" type="hinge" axis="0 1 0" range="-0.80 0.80" />
           <geom class="visual" mesh="front_left_thigh_link" material="chassis_dark" />
           <geom class="visual" mesh="front_left_link1" pos="-0.015408 -0.000040 0.015896" material="accent_metal" />
           <geom class="visual" mesh="front_left_link2" pos="-0.017938 0.019006 0.018424" material="accent_metal" />
@@ -118,7 +118,7 @@
 
           <body name="front_left_calf_link" pos="-0.059080 0.0 -0.058731">
             <inertial pos="0.032 0.0 -0.038" mass="0.06" diaginertia="0.00005 0.00006 0.00002" />
-            <joint name="front_left_calf_pitch" class="bus_servo_joint" type="hinge" axis="0 1 0" range="-1.30 1.30" />
+            <joint name="front_left_calf_pitch" class="bus_servo_joint" type="hinge" axis="0 1 0" range="-0.75 0.85" />
             <geom class="visual" mesh="front_left_calf_link" material="chassis_dark" />
             <geom name="front_left_calf_collision" class="body_collision" type="capsule" fromto="0 0 0 0.064 0 -0.068" size="0.009" />
             <geom name="front_left_foot_collision" class="foot_collision" pos="0.071 0.0 -0.075" material="foot_rubber" />
@@ -130,13 +130,13 @@
       <!-- ==================== FRONT RIGHT LEG ==================== -->
       <body name="front_right_hip_link" pos="0.088624 -0.024284 -0.043609">
         <inertial pos="0.005 -0.030 0.005" mass="0.14" diaginertia="0.00012 0.00010 0.00014" />
-        <joint name="front_right_hip_roll" class="bus_servo_joint" type="hinge" axis="1 0 0" range="-0.55 0.55" />
+        <joint name="front_right_hip_roll" class="bus_servo_joint" type="hinge" axis="1 0 0" range="-0.45 0.45" />
         <geom class="visual" mesh="front_right_hip_link" material="accent_metal" />
         <geom name="front_right_hip_collision" class="body_collision" type="capsule" fromto="0 0 0 0 -0.050 0" size="0.018" />
 
         <body name="front_right_thigh_link" pos="0.0 -0.050558 0.000004">
           <inertial pos="-0.030 0.0 -0.029" mass="0.10" diaginertia="0.00008 0.00010 0.00008" />
-          <joint name="front_right_thigh_pitch" class="bus_servo_joint" type="hinge" axis="0 1 0" range="-1.20 1.20" />
+          <joint name="front_right_thigh_pitch" class="bus_servo_joint" type="hinge" axis="0 1 0" range="-0.80 0.80" />
           <geom class="visual" mesh="front_right_thigh_link" material="chassis_dark" />
           <geom class="visual" mesh="front_right_link1" pos="-0.015408 -0.000017 0.015896" material="accent_metal" />
           <geom class="visual" mesh="front_right_link2" pos="-0.017938 -0.019067 0.018424" material="accent_metal" />
@@ -144,7 +144,7 @@
 
           <body name="front_right_calf_link" pos="-0.059080 0.0 -0.058731">
             <inertial pos="0.032 0.0 -0.038" mass="0.06" diaginertia="0.00005 0.00006 0.00002" />
-            <joint name="front_right_calf_pitch" class="bus_servo_joint" type="hinge" axis="0 1 0" range="-1.30 1.30" />
+            <joint name="front_right_calf_pitch" class="bus_servo_joint" type="hinge" axis="0 1 0" range="-0.75 0.85" />
             <geom class="visual" mesh="front_right_calf_link" material="chassis_dark" />
             <geom name="front_right_calf_collision" class="body_collision" type="capsule" fromto="0 0 0 0.064 0 -0.068" size="0.009" />
             <geom name="front_right_foot_collision" class="foot_collision" pos="0.071 0.0 -0.075" material="foot_rubber" />
@@ -156,13 +156,13 @@
       <!-- ==================== REAR LEFT LEG ==================== -->
       <body name="rear_left_hip_link" pos="-0.111187 0.024281 -0.043605">
         <inertial pos="0.005 0.030 0.005" mass="0.14" diaginertia="0.00012 0.00010 0.00014" />
-        <joint name="rear_left_hip_roll" class="bus_servo_joint" type="hinge" axis="1 0 0" range="-0.55 0.55" />
+        <joint name="rear_left_hip_roll" class="bus_servo_joint" type="hinge" axis="1 0 0" range="-0.45 0.45" />
         <geom class="visual" mesh="rear_left_hip_link" material="accent_metal" />
         <geom name="rear_left_hip_collision" class="body_collision" type="capsule" fromto="0 0 0 0 0.050 0" size="0.018" />
 
         <body name="rear_left_thigh_link" pos="0.0 0.050558 0.000003">
           <inertial pos="-0.030 0.0 -0.029" mass="0.10" diaginertia="0.00008 0.00010 0.00008" />
-          <joint name="rear_left_thigh_pitch" class="bus_servo_joint" type="hinge" axis="0 1 0" range="-1.20 1.20" />
+          <joint name="rear_left_thigh_pitch" class="bus_servo_joint" type="hinge" axis="0 1 0" range="-0.80 0.80" />
           <geom class="visual" mesh="rear_left_thigh_link" material="chassis_dark" />
           <geom class="visual" mesh="rear_left_link1" pos="-0.015243 0.000048 0.015933" material="accent_metal" />
           <geom class="visual" mesh="rear_left_link2" pos="-0.017773 0.019095 0.018460" material="accent_metal" />
@@ -170,7 +170,7 @@
 
           <body name="rear_left_calf_link" pos="-0.059080 0.0 -0.058730">
             <inertial pos="0.032 0.0 -0.038" mass="0.06" diaginertia="0.00005 0.00006 0.00002" />
-            <joint name="rear_left_calf_pitch" class="bus_servo_joint" type="hinge" axis="0 1 0" range="-1.30 1.30" />
+            <joint name="rear_left_calf_pitch" class="bus_servo_joint" type="hinge" axis="0 1 0" range="-0.75 0.85" />
             <geom class="visual" mesh="rear_left_calf_link" material="chassis_dark" />
             <geom name="rear_left_calf_collision" class="body_collision" type="capsule" fromto="0 0 0 0.064 0 -0.068" size="0.009" />
             <geom name="rear_left_foot_collision" class="foot_collision" pos="0.071 0.0 -0.075" material="foot_rubber" />
@@ -182,13 +182,13 @@
       <!-- ==================== REAR RIGHT LEG ==================== -->
       <body name="rear_right_hip_link" pos="-0.111187 -0.024282 -0.043605">
         <inertial pos="0.005 -0.030 0.005" mass="0.14" diaginertia="0.00012 0.00010 0.00014" />
-        <joint name="rear_right_hip_roll" class="bus_servo_joint" type="hinge" axis="1 0 0" range="-0.55 0.55" />
+        <joint name="rear_right_hip_roll" class="bus_servo_joint" type="hinge" axis="1 0 0" range="-0.45 0.45" />
         <geom class="visual" mesh="rear_right_hip_link" material="accent_metal" />
         <geom name="rear_right_hip_collision" class="body_collision" type="capsule" fromto="0 0 0 0 -0.050 0" size="0.018" />
 
         <body name="rear_right_thigh_link" pos="0.0 -0.050561 0.000003">
           <inertial pos="-0.030 0.0 -0.029" mass="0.10" diaginertia="0.00008 0.00010 0.00008" />
-          <joint name="rear_right_thigh_pitch" class="bus_servo_joint" type="hinge" axis="0 1 0" range="-1.20 1.20" />
+          <joint name="rear_right_thigh_pitch" class="bus_servo_joint" type="hinge" axis="0 1 0" range="-0.80 0.80" />
           <geom class="visual" mesh="rear_right_thigh_link" material="chassis_dark" />
           <geom class="visual" mesh="rear_right_link1" pos="-0.015243 -0.000037 0.015933" material="accent_metal" />
           <geom class="visual" mesh="rear_right_link2" pos="-0.017773 -0.019087 0.018460" material="accent_metal" />
@@ -196,7 +196,7 @@
 
           <body name="rear_right_calf_link" pos="-0.059080 0.0 -0.058730">
             <inertial pos="0.032 0.0 -0.038" mass="0.06" diaginertia="0.00005 0.00006 0.00002" />
-            <joint name="rear_right_calf_pitch" class="bus_servo_joint" type="hinge" axis="0 1 0" range="-1.30 1.30" />
+            <joint name="rear_right_calf_pitch" class="bus_servo_joint" type="hinge" axis="0 1 0" range="-0.75 0.85" />
             <geom class="visual" mesh="rear_right_calf_link" material="chassis_dark" />
             <geom name="rear_right_calf_collision" class="body_collision" type="capsule" fromto="0 0 0 0.064 0 -0.068" size="0.009" />
             <geom name="rear_right_foot_collision" class="foot_collision" pos="0.071 0.0 -0.075" material="foot_rubber" />
@@ -209,21 +209,21 @@
 
   <!-- 12x 25 kg*cm (2.45 N*m stall, ±2.20 N*m RL cap) 11.1V serial bus servos -->
   <actuator>
-    <position name="front_left_hip_roll" joint="front_left_hip_roll" kp="40.0" kv="1.0" ctrlrange="-0.55 0.55" forcerange="-2.20 2.20" />
-    <position name="front_left_thigh_pitch" joint="front_left_thigh_pitch" kp="40.0" kv="1.0" ctrlrange="-1.20 1.20" forcerange="-2.20 2.20" />
-    <position name="front_left_calf_pitch" joint="front_left_calf_pitch" kp="40.0" kv="1.0" ctrlrange="-1.30 1.30" forcerange="-2.20 2.20" />
+    <position name="front_left_hip_roll" joint="front_left_hip_roll" kp="40.0" kv="1.0" ctrlrange="-0.45 0.45" forcerange="-2.20 2.20" />
+    <position name="front_left_thigh_pitch" joint="front_left_thigh_pitch" kp="40.0" kv="1.0" ctrlrange="-0.80 0.80" forcerange="-2.20 2.20" />
+    <position name="front_left_calf_pitch" joint="front_left_calf_pitch" kp="40.0" kv="1.0" ctrlrange="-0.75 0.85" forcerange="-2.20 2.20" />
 
-    <position name="front_right_hip_roll" joint="front_right_hip_roll" kp="40.0" kv="1.0" ctrlrange="-0.55 0.55" forcerange="-2.20 2.20" />
-    <position name="front_right_thigh_pitch" joint="front_right_thigh_pitch" kp="40.0" kv="1.0" ctrlrange="-1.20 1.20" forcerange="-2.20 2.20" />
-    <position name="front_right_calf_pitch" joint="front_right_calf_pitch" kp="40.0" kv="1.0" ctrlrange="-1.30 1.30" forcerange="-2.20 2.20" />
+    <position name="front_right_hip_roll" joint="front_right_hip_roll" kp="40.0" kv="1.0" ctrlrange="-0.45 0.45" forcerange="-2.20 2.20" />
+    <position name="front_right_thigh_pitch" joint="front_right_thigh_pitch" kp="40.0" kv="1.0" ctrlrange="-0.80 0.80" forcerange="-2.20 2.20" />
+    <position name="front_right_calf_pitch" joint="front_right_calf_pitch" kp="40.0" kv="1.0" ctrlrange="-0.75 0.85" forcerange="-2.20 2.20" />
 
-    <position name="rear_left_hip_roll" joint="rear_left_hip_roll" kp="40.0" kv="1.0" ctrlrange="-0.55 0.55" forcerange="-2.20 2.20" />
-    <position name="rear_left_thigh_pitch" joint="rear_left_thigh_pitch" kp="40.0" kv="1.0" ctrlrange="-1.20 1.20" forcerange="-2.20 2.20" />
-    <position name="rear_left_calf_pitch" joint="rear_left_calf_pitch" kp="40.0" kv="1.0" ctrlrange="-1.30 1.30" forcerange="-2.20 2.20" />
+    <position name="rear_left_hip_roll" joint="rear_left_hip_roll" kp="40.0" kv="1.0" ctrlrange="-0.45 0.45" forcerange="-2.20 2.20" />
+    <position name="rear_left_thigh_pitch" joint="rear_left_thigh_pitch" kp="40.0" kv="1.0" ctrlrange="-0.80 0.80" forcerange="-2.20 2.20" />
+    <position name="rear_left_calf_pitch" joint="rear_left_calf_pitch" kp="40.0" kv="1.0" ctrlrange="-0.75 0.85" forcerange="-2.20 2.20" />
 
-    <position name="rear_right_hip_roll" joint="rear_right_hip_roll" kp="40.0" kv="1.0" ctrlrange="-0.55 0.55" forcerange="-2.20 2.20" />
-    <position name="rear_right_thigh_pitch" joint="rear_right_thigh_pitch" kp="40.0" kv="1.0" ctrlrange="-1.20 1.20" forcerange="-2.20 2.20" />
-    <position name="rear_right_calf_pitch" joint="rear_right_calf_pitch" kp="40.0" kv="1.0" ctrlrange="-1.30 1.30" forcerange="-2.20 2.20" />
+    <position name="rear_right_hip_roll" joint="rear_right_hip_roll" kp="40.0" kv="1.0" ctrlrange="-0.45 0.45" forcerange="-2.20 2.20" />
+    <position name="rear_right_thigh_pitch" joint="rear_right_thigh_pitch" kp="40.0" kv="1.0" ctrlrange="-0.80 0.80" forcerange="-2.20 2.20" />
+    <position name="rear_right_calf_pitch" joint="rear_right_calf_pitch" kp="40.0" kv="1.0" ctrlrange="-0.75 0.85" forcerange="-2.20 2.20" />
   </actuator>
 
   <sensor>

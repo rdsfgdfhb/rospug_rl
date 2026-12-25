@@ -175,10 +175,10 @@ def make_rospug_velocity_env_cfg(
     cfg.decimation = 4  # 50 Hz policy control (4 x 5 ms)
     cfg.viewer.body_name = "base_link"
 
-    # Action scaling: 0.5 rad per unit action keeps bus-servo targets smooth and safe
+    # Action scaling: 0.35 rad per unit action keeps leg swings compact and prevents hyperextension
     joint_pos_action = cfg.actions["joint_pos"]
     assert isinstance(joint_pos_action, JointPositionActionCfg)
-    joint_pos_action.scale = 0.5
+    joint_pos_action.scale = 0.35
 
     # === REWARDS ===
     cfg.rewards["pose"].params["std_standing"] = std_standing
@@ -186,16 +186,16 @@ def make_rospug_velocity_env_cfg(
     cfg.rewards["pose"].params["std_running"] = std_walking
     cfg.rewards["pose"].params["asset_cfg"] = SceneEntityCfg("robot", joint_names=(r".*",))
     cfg.rewards["pose"].params["walking_threshold"] = 0.02
-    cfg.rewards["pose"].weight = 0.5
+    cfg.rewards["pose"].weight = 1.0
 
     cfg.rewards["upright"].params["asset_cfg"].body_names = ("base_link",)
-    cfg.rewards["upright"].weight = 1.0
-    cfg.rewards["upright"].params["std"] = math.sqrt(0.08)
+    cfg.rewards["upright"].weight = 2.5
+    cfg.rewards["upright"].params["std"] = 0.25
 
     cfg.rewards["base_height"] = RewardTermCfg(
         func=base_height_gaussian,
         weight=1.5,
-        params={"target_height": 0.185, "std": 0.025},
+        params={"target_height": 0.185, "std": 0.020},
     )
 
     cfg.rewards["body_ang_vel"].params["asset_cfg"].body_names = ("base_link",)
@@ -216,8 +216,8 @@ def make_rospug_velocity_env_cfg(
         params={"sensor_name": self_collision_cfg.name},
     )
 
-    # Quadruped trot air-time window (~0.10-0.25 s per swing phase)
-    cfg.rewards["air_time"].weight = 2.0
+    # Keep air_time gentle so the robot cannot exploit wheelies (lifting front legs permanently)
+    cfg.rewards["air_time"].weight = 0.6
     cfg.rewards["air_time"].params["command_threshold"] = 0.02
     cfg.rewards["air_time"].params["threshold_min"] = 0.10
     cfg.rewards["air_time"].params["threshold_max"] = 0.25
@@ -230,18 +230,18 @@ def make_rospug_velocity_env_cfg(
     cfg.rewards["action_rate_l2"].weight = -0.02
 
     cfg.rewards["foot_clearance"].params["command_threshold"] = 0.02
-    cfg.rewards["foot_clearance"].params["target_height"] = 0.035
+    cfg.rewards["foot_clearance"].params["target_height"] = 0.030
 
     cfg.rewards["foot_swing_height"].params["command_threshold"] = 0.02
-    cfg.rewards["foot_swing_height"].params["target_height"] = 0.035
+    cfg.rewards["foot_swing_height"].params["target_height"] = 0.030
 
     # === TERMINATIONS ===
-    # Terminate if the robot flips past ~60 deg OR collapses below 0.135 m
+    # Terminate if the robot tilts past 35 deg (blocks wheelies) OR collapses below 0.145 m
     if "fell_over" in cfg.terminations:
-        cfg.terminations["fell_over"].params["limit_angle"] = math.radians(60.0)
+        cfg.terminations["fell_over"].params["limit_angle"] = math.radians(35.0)
     cfg.terminations["base_collapsed"] = TerminationTermCfg(
         func=base_collapsed,
-        params={"min_height": 0.135},
+        params={"min_height": 0.145},
     )
 
     # === EVENTS & DOMAIN RANDOMIZATION (Serial Bus Servo Focus) ===
