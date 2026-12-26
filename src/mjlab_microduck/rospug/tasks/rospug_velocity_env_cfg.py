@@ -130,6 +130,27 @@ def action_acceleration_l2(env) -> torch.Tensor:
     env._rospug_prev_act_1 = act.clone()
     return cost
 
+
+def hip_roll_straight_l2(
+    env,
+    command_name: str = "twist",
+    lateral_threshold: float = 0.05,
+    strafe_scale: float = 0.2,
+    asset_cfg: SceneEntityCfg = SceneEntityCfg("robot", joint_names=(r".*hip_roll$",)),
+) -> torch.Tensor:
+    """Keep all 4 legs sleek and vertical under the body (eliminates spider/bow-legged splay).
+
+    Full L2 penalty on hip_roll deviation when standing, walking straight, or turning;
+    relaxed to ``strafe_scale`` only when a lateral strafing command (|vy| > threshold) is active.
+    """
+    asset = env.scene[asset_cfg.name]
+    hip_q = asset.data.joint_pos[:, asset_cfg.joint_ids]
+    hip_l2 = torch.sum(torch.square(hip_q), dim=1)
+    cmd = env.command_manager.get_command(command_name)
+    strafing = cmd[:, 1].abs() > lateral_threshold
+    scale = torch.where(strafing, torch.full_like(hip_l2, strafe_scale), torch.ones_like(hip_l2))
+    return hip_l2 * scale
+
 ROSPUG_ROUGH_TERRAINS_CFG = TerrainGeneratorCfg(
     # Sized for 12 GB Colab host RAM (~12x fewer geoms than 10x20x8m) while
     # keeping all 4 terrain types and 6 progressive difficulty curriculum rows.
@@ -170,14 +191,14 @@ def make_rospug_velocity_env_cfg(
     """Create the 12-DoF ROSPug velocity tracking environment configuration."""
 
     std_standing = {
-        r".*hip_roll.*": 0.08,
-        r".*thigh_pitch.*": 0.15,
-        r".*calf_pitch.*": 0.15,
+        r".*hip_roll.*": 0.05,
+        r".*thigh_pitch.*": 0.12,
+        r".*calf_pitch.*": 0.12,
     }
     std_walking = {
-        r".*hip_roll.*": 0.40,
-        r".*thigh_pitch.*": 0.65,
-        r".*calf_pitch.*": 0.70,
+        r".*hip_roll.*": 0.10,
+        r".*thigh_pitch.*": 0.45,
+        r".*calf_pitch.*": 0.50,
     }
 
     site_names = list(ROSPUG_FOOT_SITE_NAMES)
@@ -232,26 +253,38 @@ def make_rospug_velocity_env_cfg(
     assert isinstance(joint_pos_action, JointPositionActionCfg)
     joint_pos_action.scale = 0.35
 
-    # === REWARDS (Bio-inspired fluid diagonal trot) ===
+    # === REWARDS (Graceful Spot/Go2-style vertical-leg diagonal trot) ===
     cfg.rewards["pose"].params["std_standing"] = std_standing
     cfg.rewards["pose"].params["std_walking"] = std_walking
     cfg.rewards["pose"].params["std_running"] = std_walking
     cfg.rewards["pose"].params["asset_cfg"] = SceneEntityCfg("robot", joint_names=(r".*",))
     cfg.rewards["pose"].params["walking_threshold"] = 0.02
-    cfg.rewards["pose"].weight = 0.6
+    cfg.rewards["pose"].weight = 1.0
 
-    # Allow subtle natural 3-6 deg weight-shift sway (fell_over=35 deg still blocks wheelies)
+    # Keep all 4 hips sleek and vertical (no spider/crab splay) during straight & turning gaits
+    cfg.rewards["hip_roll_straight"] = RewardTermCfg(
+        func=hip_roll_straight_l2,
+        weight=-2.5,
+        params={
+            "command_name": "twist",
+            "lateral_threshold": 0.05,
+            "strafe_scale": 0.2,
+            "asset_cfg": SceneEntityCfg("robot", joint_names=(r".*hip_roll$",)),
+        },
+    )
+
+    # Allow subtle natural 3-5 deg weight-shift sway (fell_over=35 deg still blocks wheelies)
     cfg.rewards["upright"].params["asset_cfg"].body_names = ("base_link",)
-    cfg.rewards["upright"].weight = 1.5
-    cfg.rewards["upright"].params["std"] = 0.30
+    cfg.rewards["upright"].weight = 1.8
+    cfg.rewards["upright"].params["std"] = 0.28
 
-    # Allow subtle 1-2 cm rhythmic vertical bounce during trot
+    # Athletic crouched height (~0.163 m): lower CoM, springy knees, zero need to splay hips
     cfg.rewards["base_height"] = RewardTermCfg(
         func=base_height_gaussian,
-        weight=1.0,
+        weight=1.2,
         params={
-            "target_height": 0.184,
-            "std": 0.030,
+            "target_height": 0.163,
+            "std": 0.025,
             "asset_cfg": SceneEntityCfg("robot", site_names=ROSPUG_FOOT_SITE_NAMES),
         },
     )
@@ -275,7 +308,7 @@ def make_rospug_velocity_env_cfg(
         params={"sensor_name": self_collision_cfg.name},
     )
 
-    # Diagonal trot rhythm + unhurried stride air-time window (0.15-0.28 s)
+    # Diagonal trot rhythm + crisp stride air-time window (0.14-0.26 s)
     cfg.rewards["diagonal_trot"] = RewardTermCfg(
         func=diagonal_trot_gait,
         weight=1.2,
@@ -285,10 +318,10 @@ def make_rospug_velocity_env_cfg(
             "command_threshold": 0.02,
         },
     )
-    cfg.rewards["air_time"].weight = 1.2
+    cfg.rewards["air_time"].weight = 1.0
     cfg.rewards["air_time"].params["command_threshold"] = 0.02
-    cfg.rewards["air_time"].params["threshold_min"] = 0.15
-    cfg.rewards["air_time"].params["threshold_max"] = 0.28
+    cfg.rewards["air_time"].params["threshold_min"] = 0.14
+    cfg.rewards["air_time"].params["threshold_max"] = 0.26
 
     # Tighter velocity tracking band so cmd=0.4 walks smoothly at ~0.4 m/s rather than rushing
     cfg.rewards["track_linear_velocity"].weight = 4.0
@@ -314,12 +347,12 @@ def make_rospug_velocity_env_cfg(
         params={},
     )
 
-    # Higher paw lift (~4.8 cm) for crisp, unmistakable swing clearance
+    # Sleek, neat paw lift (~3.5 cm) proportional to 16.3 cm athletic stance height
     cfg.rewards["foot_clearance"].params["command_threshold"] = 0.02
-    cfg.rewards["foot_clearance"].params["target_height"] = 0.048
+    cfg.rewards["foot_clearance"].params["target_height"] = 0.035
 
     cfg.rewards["foot_swing_height"].params["command_threshold"] = 0.02
-    cfg.rewards["foot_swing_height"].params["target_height"] = 0.048
+    cfg.rewards["foot_swing_height"].params["target_height"] = 0.035
 
     # === TERMINATIONS ===
     # Terminate if the robot tilts past 35 deg (45 deg on rough slopes/stairs) OR collapses
@@ -328,7 +361,7 @@ def make_rospug_velocity_env_cfg(
     cfg.terminations["base_collapsed"] = TerminationTermCfg(
         func=base_collapsed,
         params={
-            "min_height": 0.135 if rough else 0.145,
+            "min_height": 0.115 if rough else 0.120,
             "asset_cfg": SceneEntityCfg("robot", site_names=ROSPUG_FOOT_SITE_NAMES),
         },
     )

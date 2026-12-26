@@ -20,6 +20,6 @@
   </worldbody>
 
   <keyframe>
-    <key name="home" qpos="0 0 0.190 1 0 0 0  0 0 0  0 0 0  0 0 0  0 0 0" />
+    <key name="home" qpos="0 0 0.165 1 0 0 0  0 0.18 -0.36  0 0.18 -0.36  0 0.18 -0.36  0 0.18 -0.36" />
   </keyframe>
 </mujoco>

@@ -2,20 +2,20 @@
 
 ## 1. 关节顺序与机械限位（12 DoF）
 
-与 [robot.xml](../src/mjlab_microduck/rospug/robot/rospug/mujoco/robot.xml) 及 [rospug_constants.py](../src/mjlab_microduck/rospug/robot/rospug_constants.py) 严格一致，零位（`0.0 rad`）即为自然站立姿态（站高约 `0.188 m`）：
+与 [robot.xml](../src/mjlab_microduck/rospug/robot/rospug/mujoco/robot.xml) 及 [rospug_constants.py](../src/mjlab_microduck/rospug/robot/rospug_constants.py) 严格一致，默认运动微屈站姿 HOME 为 `hip_roll=0.0, thigh_pitch=+0.18, calf_pitch=-0.36 rad`（站高约 `0.163 m`）：
 
 | 索引 | 关节名称 | 旋转轴 | 限位（rad） | 说明 |
 | :---: | --- | :---: | :---: | --- |
-| 0 | `front_left_hip_roll` | `+X` | `[-0.45, +0.45]` | 左前髋侧摆 |
+| 0 | `front_left_hip_roll` | `+X` | `[-0.35, +0.35]` | 左前髋侧摆 |
 | 1 | `front_left_thigh_pitch` | `+Y` | `[-0.80, +0.80]` | 左前大腿俯仰 |
 | 2 | `front_left_calf_pitch` | `+Y` | `[-0.75, +0.85]` | 左前小腿俯仰（对应实机四连杆第 3 舵机） |
-| 3 | `front_right_hip_roll` | `+X` | `[-0.45, +0.45]` | 右前髋侧摆 |
+| 3 | `front_right_hip_roll` | `+X` | `[-0.35, +0.35]` | 右前髋侧摆 |
 | 4 | `front_right_thigh_pitch` | `+Y` | `[-0.80, +0.80]` | 右前大腿俯仰 |
 | 5 | `front_right_calf_pitch` | `+Y` | `[-0.75, +0.85]` | 右前小腿俯仰 |
-| 6 | `rear_left_hip_roll` | `+X` | `[-0.45, +0.45]` | 左后髋侧摆 |
+| 6 | `rear_left_hip_roll` | `+X` | `[-0.35, +0.35]` | 左后髋侧摆 |
 | 7 | `rear_left_thigh_pitch` | `+Y` | `[-0.80, +0.80]` | 左后大腿俯仰 |
 | 8 | `rear_left_calf_pitch` | `+Y` | `[-0.75, +0.85]` | 左后小腿俯仰 |
-| 9 | `rear_right_hip_roll` | `+X` | `[-0.45, +0.45]` | 右后髋侧摆 |
+| 9 | `rear_right_hip_roll` | `+X` | `[-0.35, +0.35]` | 右后髋侧摆 |
 | 10 | `rear_right_thigh_pitch` | `+Y` | `[-0.80, +0.80]` | 右后大腿俯仰 |
 | 11 | `rear_right_calf_pitch` | `+Y` | `[-0.75, +0.85]` | 右后小腿俯仰 |
 
@@ -33,7 +33,7 @@
 | `[42:45]` | 3 | `command` | 机身速度指令 `[vx, vy, wz]`（m/s, m/s, rad/s） |
 
 - **控制频率**：50 Hz（物理步长 5 ms，`decimation = 4`）。
-- **动作映射**：`q_target = 0.35 * action`（再按机械限位裁剪后发给 12 个总线舵机）。
+- **动作映射**：`q_target = HOME + 0.35 * action`（其中 `HOME = [0.0, 0.18, -0.36] * 4`，观测 `joint_pos` 同样为 `q - HOME`，再按机械限位裁剪后发给 12 个总线舵机）。
 
 ## 3. 总线舵机仿真与域随机化参数
 

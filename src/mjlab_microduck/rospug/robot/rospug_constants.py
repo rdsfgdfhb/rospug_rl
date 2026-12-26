@@ -58,12 +58,29 @@ ROSPUG_FOOT_GEOM_NAMES: tuple[str, ...] = (
     "rear_right_foot_collision",
 )
 
-# Zero pose (qpos = 0) places the 4 foot spheres ~0.1875 m below base_link.
-ROSPUG_HOME_BASE_HEIGHT: float = 0.190
+# Athletic Spot/Go2-style crouched standing pose (~0.162 m base height, 2.5 cm lower
+# than straight-leg zero pose) so the legs sit vertically under the shoulders/hips
+# with natural knee compliance and never need to splay outward like a spider.
+ROSPUG_HOME_BASE_HEIGHT: float = 0.165
+
+ROSPUG_HOME_JOINT_POS: dict[str, float] = {
+    "front_left_hip_roll": 0.0,
+    "front_left_thigh_pitch": 0.18,
+    "front_left_calf_pitch": -0.36,
+    "front_right_hip_roll": 0.0,
+    "front_right_thigh_pitch": 0.18,
+    "front_right_calf_pitch": -0.36,
+    "rear_left_hip_roll": 0.0,
+    "rear_left_thigh_pitch": 0.18,
+    "rear_left_calf_pitch": -0.36,
+    "rear_right_hip_roll": 0.0,
+    "rear_right_thigh_pitch": 0.18,
+    "rear_right_calf_pitch": -0.36,
+}
 
 ROSPUG_HOME_FRAME = EntityCfg.InitialStateCfg(
     pos=(0.0, 0.0, ROSPUG_HOME_BASE_HEIGHT),
-    joint_pos={name: 0.0 for name in ROSPUG_JOINT_NAMES},
+    joint_pos=ROSPUG_HOME_JOINT_POS,
     joint_vel={".*": 0.0},
 )
 
