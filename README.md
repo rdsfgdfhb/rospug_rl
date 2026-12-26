@@ -1,112 +1,104 @@
-# WonderDuck RL
+# ROSPug RL
 
 **English** | [简体中文](README.zh-CN.md)
 
-Reinforcement learning for Hiwonder's WonderDuck bipedal robot. Train walking,
-fall recovery, sit-to-stand transitions, ground pickups, and ball kicks with
-PPO in MuJoCo Warp. This repository includes the WonderDuck MJCF model, fitted
-actuator parameters, task configurations, and ONNX policy export.
+Reinforcement learning training environments and deployment tooling for the
+**12-DoF ROSPug serial-bus-servo quadruped robot**. Train omnidirectional flat-ground
+locomotion and rough-terrain (stairs, cobblestones, slopes) policies with PPO in
+**MuJoCo Warp**, **mjlab**, and **rsl_rl**, complete with the ROSPug MJCF model,
+bus-servo latency & domain randomization, bilateral symmetry mirror loss, ONNX
+policy export, and a ready-to-run Google Colab training notebook.
 
-The training stack uses mjlab and rsl_rl.
+> See [docs/rospug_guide.md](docs/rospug_guide.md) for the joint ordering,
+> 45-D observation layout, and real-robot deployment notes.
 
-## Quickstart
+## Hardware Baseline
 
-Install uv and use a CUDA-capable NVIDIA GPU for training. The project targets
-Python 3.12. [uv installation guide](https://docs.astral.sh/uv/getting-started/installation/)
+- **Kinematics**: 12-DoF quadruped (4 legs × 3 DoF: `hip_roll [X]`, `thigh_pitch [Y]`, `calf_pitch [Y]`; on the physical robot the 3rd servo drives the calf through a 1:1 four-bar linkage)
+- **Total Mass**: 2.60 kg (including 3S battery, compute board, and sensors)
+- **Actuators**: 11.1 V battery, 12 × 25 kg·cm serial bus servos (~2.45 N·m stall, ±2.20 N·m RL torque cap, 10–30 ms command delay, friction/damping/inertia DR)
+
+## Train on Google Colab
+
+No local NVIDIA GPU? Launch training directly on Google Colab (T4 / L4 / A100):
+
+- [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/rdsfgdfhb/rospug_rl/blob/main/notebooks/rospug_colab_train.ipynb)
+- Notebook: [notebooks/rospug_colab_train.ipynb](notebooks/rospug_colab_train.ipynb)
+
+## Local Quickstart
+
+Install [uv](https://docs.astral.sh/uv/getting-started/installation/) and use a
+CUDA-capable NVIDIA GPU (Python 3.12, Linux / WSL2 recommended):
 
 ```bash
-git clone https://github.com/Hiwonder/wonderduck_rl.git
-cd wonderduck_rl
+git clone https://github.com/rdsfgdfhb/rospug_rl.git
+cd rospug_rl
 uv sync --locked
-uv run list-envs
+uv run list-envs | grep -i rospug
 ```
 
-On ARM systems such as DGX Spark, use `UV_HTTP_TIMEOUT=600 uv sync --locked`
-if downloading the CUDA wheels times out.
-
-Run a five-iteration smoke test with 64 environments before starting a full
-training run.
+Run a 5-iteration smoke test with 64 environments before full training:
 
 ```bash
-uv run train Mjlab-Velocity-Flat-Wonderduck \
+uv run train Mjlab-Velocity-Flat-Rospug \
   --env.scene.num-envs 64 --agent.max-iterations 5
 
-uv run train Mjlab-Velocity-Flat-Wonderduck --env.scene.num-envs 4096
+uv run train Mjlab-Velocity-Flat-Rospug \
+  --env.scene.num-envs 2048 --agent.max-iterations 6000
 ```
 
-## Replay, resume, and export
+## Resume, Rough Terrain, and ONNX Export
 
-Training logs and checkpoints for the walking task are written under
-`logs/rsl_rl/wonderduck_velocity/`. Set `checkpoint` to the path of the
-`model_N.pt` file from your run.
+Training logs and checkpoints are saved under `logs/rsl_rl/rospug_velocity/`
+(flat) and `logs/rsl_rl/rospug_velocity_rough/` (rough terrain).
 
 ```bash
 checkpoint=/path/to/model_N.pt
 
-uv run play Mjlab-Velocity-Flat-Wonderduck --checkpoint-file "$checkpoint"
+# Resume flat-ground training
+uv run train Mjlab-Velocity-Flat-Rospug \
+  --env.scene.num-envs 2048 --init-checkpoint "$checkpoint"
 
-uv run train Mjlab-Velocity-Flat-Wonderduck --init-checkpoint "$checkpoint"
+# Warm-start rough terrain (stairs, uneven grid, slopes) from a flat checkpoint
+uv run train Mjlab-Velocity-Rough-Rospug \
+  --env.scene.num-envs 1024 --agent.max-iterations 20000 \
+  --init-checkpoint "$checkpoint"
 
-uv run scripts/export.py Mjlab-Velocity-Flat-Wonderduck \
-  --checkpoint-file "$checkpoint" --onnx-file walking.onnx
+# Export ONNX with baked-in observation normalization
+uv run scripts/export.py Mjlab-Velocity-Flat-Rospug \
+  --checkpoint-file "$checkpoint" --onnx-file rospug_walking.onnx
 ```
 
-The exported ONNX includes the trained observation normalizer. Use the task ID
-that matches your checkpoint when replaying, resuming, or exporting it.
+The exported ONNX graph includes the trained observation normalizer
+(`EmpiricalNormalization`). Feed raw 45-D observations and map the 12-D output
+via `target_rad = 0.35 * action`.
 
-### Browser replay for ONNX
-
-[Inference demo for this repository](https://wonderrl.hiwonder.com.cn/WonderDuck/Simulator/)
-
-```bash
-uv run scripts/replay_policy.py stand /path/to/standing.onnx
-```
-
-Replay uses the WonderDuck browser simulator on the CPU. The viewer renders
-the detailed appearance of the bundled robot and shows the simulation mesh
-in collision mode. Open `http://localhost:8765` on the replay machine or
-`http://<replay-machine-IP>:8765` from another device on the LAN.
-The viewer offers simulation speed and force controls.
-Recovery tasks also offer upright, prone, supine, and side starting poses.
-Use `--robot-dir /path/to/robot-assets` to replay with the robot revision
-used in training. The directory must contain its matching `mujoco/` and
-`display/` files.
-
-Task names are `velocity`, `stand`, `velstand`, `sitstand`, `ground-pick`,
-`ball-kick-left`, and `ball-kick-right`. Use `--port` to choose a different port.
-
-## WonderDuck tasks
+## ROSPug Tasks
 
 | Task ID | Behavior |
 | --- | --- |
-| `Mjlab-Velocity-Flat-Wonderduck` | Track walking velocity and head-pose commands on flat terrain |
-| `Mjlab-StandUp-Flat-Wonderduck` | Rise from the ground and stabilize in a standing pose |
-| `Mjlab-SitStand-Flat-Wonderduck` | Transition between sitting and standing on command |
-| `Mjlab-GroundPick-Flat-Wonderduck` | Lower the beak to the ground and return to standing |
-| `Mjlab-BallKick-Left-Flat-Wonderduck` | Kick a ball with the left foot |
-| `Mjlab-BallKick-Right-Flat-Wonderduck` | Kick a ball with the right foot |
+| `Mjlab-Velocity-Flat-Rospug` | Omnidirectional flat-ground velocity tracking (stand, forward, backward, strafe, turn) with bilateral symmetry mirror loss and bus-servo DR |
+| `Mjlab-Velocity-Rough-Rospug` | Rough-terrain locomotion over stairs, cobblestones, and slopes (6×8 compact terrain grid, 12 GB RAM friendly, supports warm-starting from flat checkpoints) |
 
-## Project structure
+## Project Structure
 
-- WonderDuck task registration, rewards, and training configurations.
-  [WonderDuck tasks](src/mjlab_microduck/wonderduck/tasks/)
-- Robot MJCF, meshes, and actuator calibration.
-  [WonderDuck robot assets](src/mjlab_microduck/wonderduck/robot/wonderduck/)
-- WonderDuck's fitted BAM actuator model.
-  [Actuator implementation](src/mjlab_microduck/wonderduck/actuator/)
+- [ROSPug tasks & symmetry](src/mjlab_microduck/rospug/tasks/): Flat/rough velocity env configs, foot-relative height reward/termination, and 45-D bilateral symmetry
+- [ROSPug robot & MJCF](src/mjlab_microduck/rospug/robot/): `robot.xml`, `scene.xml`, 28 STL visual meshes, and delayed bus-servo actuator config
+- [Colab notebook](notebooks/rospug_colab_train.ipynb): End-to-end setup, smoke test, training, and ONNX export
+- [ROSPug guide](docs/rospug_guide.md): Joint ordering, observation layout, and Sim2Real deployment checklist
 
 ## License
 
-The code is licensed under Apache 2.0. [LICENSE](LICENSE)
-
-The WonderDuck models and bundled upstream models listed in the following
-notices are licensed under CC BY-NC-SA 4.0.
-[WonderDuck model license](LICENSE-WONDERDUCK-MODELS.md) · [Upstream model license](LICENSE-MODELS.md)
+Code is licensed under Apache 2.0 ([LICENSE](LICENSE)).
+Bundled upstream model assets remain under their respective CC BY-NC-SA 4.0 notices:
+[LICENSE-WONDERDUCK-MODELS.md](LICENSE-WONDERDUCK-MODELS.md) · [LICENSE-MODELS.md](LICENSE-MODELS.md).
 
 ## Acknowledgments
 
-- [MicroDuck](https://github.com/pollen-robotics/microduck)
-- [Microduck RL](https://github.com/pollen-robotics/microduck_rl)
+Built upon the following open-source projects:
+
+- [WonderDuck RL](https://github.com/Hiwonder/wonderduck_rl)
+- [MicroDuck RL](https://github.com/pollen-robotics/microduck_rl)
 - [MjLab](https://github.com/mujocolab/mjlab)
 - [MuJoCo](https://mujoco.org/)
 - [BAM](https://github.com/Rhoban/bam)

@@ -1,6 +1,6 @@
 # HF Jobs training
 
-Train mjlab-microduck on Hugging Face's managed GPUs. Auth is the cached HF
+Train ROSPug RL (`rospug_rl`) on Hugging Face's managed GPUs. Auth is the cached HF
 token (`hf auth login` or `HF_TOKEN`); everything goes through the
 `huggingface_hub` Python API — the standalone `hf` CLI is not required.
 
@@ -16,8 +16,8 @@ wandb login      # auto-detected from ~/.netrc and forwarded
 Your normal train command, plus `--hf-jobs`:
 
 ```fish
-uv run train Mjlab-Kick-Flat-MicroDuck \
-    --env.scene.num-envs 4096 --agent.max_iterations 4000 --hf-jobs
+uv run train Mjlab-Velocity-Flat-Rospug \
+    --env.scene.num-envs 4096 --agent.max-iterations 6000 --hf-jobs
 ```
 
 You'll be asked which namespace to run under — your personal account or one
