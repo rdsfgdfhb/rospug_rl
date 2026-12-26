@@ -88,6 +88,48 @@ def base_collapsed(
     height = _height_above_feet(env, asset_cfg)
     return height < min_height
 
+
+def diagonal_trot_gait(
+    env,
+    sensor_name: str = "feet_ground_contact",
+    command_name: str = "twist",
+    command_threshold: float = 0.02,
+) -> torch.Tensor:
+    """Encourage a natural bio-inspired diagonal trot when moving, and 4-foot stance when stopped.
+
+    Foot contact order matches ROSPUG_FOOT_GEOM_NAMES: [FL(0), FR(1), RL(2), RR(3)].
+    - Diagonal sync: FL matches RR and FR matches RL.
+    - Diagonal anti-phase: (FL, RR) alternates with (FR, RL) so the dog trots instead of shuffling.
+    """
+    sensor = env.scene.sensors[sensor_name]
+    contacts = (sensor.data.found > 0).reshape(env.num_envs, 4).float()
+    fl, fr, rl, rr = contacts[:, 0], contacts[:, 1], contacts[:, 2], contacts[:, 3]
+
+    diag_sync = 1.0 - 0.5 * ((fl - rr).abs() + (fr - rl).abs())
+    diag_antiphase = 0.5 * ((fl - fr).abs() + (rl - rr).abs())
+    trot_score = diag_sync * diag_antiphase
+    stand_score = contacts.mean(dim=1)
+
+    cmd = env.command_manager.get_command(command_name)
+    moving = torch.linalg.vector_norm(cmd[:, :3], dim=1) > command_threshold
+    return torch.where(moving, trot_score, stand_score)
+
+
+def action_acceleration_l2(env) -> torch.Tensor:
+    """Second-order action smoothness ||a_t - 2*a_{t-1} + a_{t-2}||^2 for fluid sine-like leg swings."""
+    act = env.action_manager.action
+    if not hasattr(env, "_rospug_prev_act_1"):
+        env._rospug_prev_act_1 = act.clone()
+        env._rospug_prev_act_2 = act.clone()
+        return torch.zeros(env.num_envs, device=env.device)
+
+    fresh = env.episode_length_buf <= 2
+    acc = act - 2.0 * env._rospug_prev_act_1 + env._rospug_prev_act_2
+    cost = torch.where(fresh, torch.zeros(env.num_envs, device=env.device), torch.sum(torch.square(acc), dim=1))
+    env._rospug_prev_act_2 = torch.where(fresh[:, None], act, env._rospug_prev_act_1)
+    env._rospug_prev_act_1 = act.clone()
+    return cost
+
 ROSPUG_ROUGH_TERRAINS_CFG = TerrainGeneratorCfg(
     # Sized for 12 GB Colab host RAM (~12x fewer geoms than 10x20x8m) while
     # keeping all 4 terrain types and 6 progressive difficulty curriculum rows.
@@ -133,9 +175,9 @@ def make_rospug_velocity_env_cfg(
         r".*calf_pitch.*": 0.15,
     }
     std_walking = {
-        r".*hip_roll.*": 0.20,
-        r".*thigh_pitch.*": 0.60,
-        r".*calf_pitch.*": 0.65,
+        r".*hip_roll.*": 0.40,
+        r".*thigh_pitch.*": 0.65,
+        r".*calf_pitch.*": 0.70,
     }
 
     site_names = list(ROSPUG_FOOT_SITE_NAMES)
@@ -190,24 +232,26 @@ def make_rospug_velocity_env_cfg(
     assert isinstance(joint_pos_action, JointPositionActionCfg)
     joint_pos_action.scale = 0.35
 
-    # === REWARDS ===
+    # === REWARDS (Bio-inspired fluid diagonal trot) ===
     cfg.rewards["pose"].params["std_standing"] = std_standing
     cfg.rewards["pose"].params["std_walking"] = std_walking
     cfg.rewards["pose"].params["std_running"] = std_walking
     cfg.rewards["pose"].params["asset_cfg"] = SceneEntityCfg("robot", joint_names=(r".*",))
     cfg.rewards["pose"].params["walking_threshold"] = 0.02
-    cfg.rewards["pose"].weight = 1.0
+    cfg.rewards["pose"].weight = 0.6
 
+    # Allow subtle natural 3-6 deg weight-shift sway (fell_over=35 deg still blocks wheelies)
     cfg.rewards["upright"].params["asset_cfg"].body_names = ("base_link",)
-    cfg.rewards["upright"].weight = 2.5
-    cfg.rewards["upright"].params["std"] = 0.25
+    cfg.rewards["upright"].weight = 1.5
+    cfg.rewards["upright"].params["std"] = 0.30
 
+    # Allow subtle 1-2 cm rhythmic vertical bounce during trot
     cfg.rewards["base_height"] = RewardTermCfg(
         func=base_height_gaussian,
-        weight=1.5,
+        weight=1.0,
         params={
-            "target_height": 0.185,
-            "std": 0.020,
+            "target_height": 0.184,
+            "std": 0.030,
             "asset_cfg": SceneEntityCfg("robot", site_names=ROSPUG_FOOT_SITE_NAMES),
         },
     )
@@ -219,7 +263,8 @@ def make_rospug_velocity_env_cfg(
     for reward_name in ("foot_clearance", "foot_slip"):
         cfg.rewards[reward_name].params["asset_cfg"].site_names = site_names
 
-    cfg.rewards["foot_slip"].weight = -0.25
+    # Stronger slip penalty eliminates stiff shuffling/ice-skating
+    cfg.rewards["foot_slip"].weight = -0.50
     cfg.rewards["foot_slip"].params["command_threshold"] = 0.02
 
     cfg.rewards.pop("soft_landing", None)
@@ -230,24 +275,51 @@ def make_rospug_velocity_env_cfg(
         params={"sensor_name": self_collision_cfg.name},
     )
 
-    # Keep air_time gentle so the robot cannot exploit wheelies (lifting front legs permanently)
-    cfg.rewards["air_time"].weight = 0.6
+    # Diagonal trot rhythm + unhurried stride air-time window (0.15-0.28 s)
+    cfg.rewards["diagonal_trot"] = RewardTermCfg(
+        func=diagonal_trot_gait,
+        weight=1.2,
+        params={
+            "sensor_name": feet_ground_cfg.name,
+            "command_name": "twist",
+            "command_threshold": 0.02,
+        },
+    )
+    cfg.rewards["air_time"].weight = 1.2
     cfg.rewards["air_time"].params["command_threshold"] = 0.02
-    cfg.rewards["air_time"].params["threshold_min"] = 0.10
-    cfg.rewards["air_time"].params["threshold_max"] = 0.25
+    cfg.rewards["air_time"].params["threshold_min"] = 0.15
+    cfg.rewards["air_time"].params["threshold_max"] = 0.28
 
+    # Tighter velocity tracking band so cmd=0.4 walks smoothly at ~0.4 m/s rather than rushing
     cfg.rewards["track_linear_velocity"].weight = 4.0
-    cfg.rewards["track_linear_velocity"].params["std"] = math.sqrt(0.20)
+    cfg.rewards["track_linear_velocity"].params["std"] = math.sqrt(0.08)
     cfg.rewards["track_angular_velocity"].weight = 2.0
-    cfg.rewards["track_angular_velocity"].params["std"] = math.sqrt(0.4)
+    cfg.rewards["track_angular_velocity"].params["std"] = math.sqrt(0.20)
 
-    cfg.rewards["action_rate_l2"].weight = -0.02
+    # Multi-order smoothness + energy efficiency for natural sine-like arcs & bus-servo longevity
+    cfg.rewards["action_rate_l2"].weight = -0.03
+    cfg.rewards["action_acc_l2"] = RewardTermCfg(
+        func=action_acceleration_l2,
+        weight=-0.02,
+        params={},
+    )
+    cfg.rewards["joint_torques_l2"] = RewardTermCfg(
+        func=microduck_mdp.joint_torques_l2,
+        weight=-0.01,
+        params={},
+    )
+    cfg.rewards["joint_acc_l2"] = RewardTermCfg(
+        func=microduck_mdp.joint_accelerations_l2,
+        weight=-2.5e-7,
+        params={},
+    )
 
+    # Higher paw lift (~4.8 cm) for crisp, unmistakable swing clearance
     cfg.rewards["foot_clearance"].params["command_threshold"] = 0.02
-    cfg.rewards["foot_clearance"].params["target_height"] = 0.030
+    cfg.rewards["foot_clearance"].params["target_height"] = 0.048
 
     cfg.rewards["foot_swing_height"].params["command_threshold"] = 0.02
-    cfg.rewards["foot_swing_height"].params["target_height"] = 0.030
+    cfg.rewards["foot_swing_height"].params["target_height"] = 0.048
 
     # === TERMINATIONS ===
     # Terminate if the robot tilts past 35 deg (45 deg on rough slopes/stairs) OR collapses
@@ -427,11 +499,22 @@ def make_rospug_velocity_env_cfg(
         params={
             "reward_name": "action_rate_l2",
             "weight_stages": [
+                {"step": 0, "weight": -0.03},
+                {"step": 500 * NUM_STEPS_PER_ENV, "weight": -0.08},
+                {"step": 1500 * NUM_STEPS_PER_ENV, "weight": -0.15},
+                {"step": 3000 * NUM_STEPS_PER_ENV, "weight": -0.25},
+                {"step": 5000 * NUM_STEPS_PER_ENV, "weight": -0.35},
+            ],
+        },
+    )
+    cfg.curriculum["action_acc_weight"] = CurriculumTermCfg(
+        func=microduck_mdp.reward_weight,
+        params={
+            "reward_name": "action_acc_l2",
+            "weight_stages": [
                 {"step": 0, "weight": -0.02},
-                {"step": 500 * NUM_STEPS_PER_ENV, "weight": -0.05},
-                {"step": 1500 * NUM_STEPS_PER_ENV, "weight": -0.10},
-                {"step": 3000 * NUM_STEPS_PER_ENV, "weight": -0.20},
-                {"step": 5000 * NUM_STEPS_PER_ENV, "weight": -0.30},
+                {"step": 1000 * NUM_STEPS_PER_ENV, "weight": -0.06},
+                {"step": 2500 * NUM_STEPS_PER_ENV, "weight": -0.12},
             ],
         },
     )

@@ -38,6 +38,6 @@
 ## 3. 总线舵机仿真与域随机化参数
 
 - 整机质量：`2.60 kg`（机身 `1.40 kg` + 四腿各 `0.30 kg`），训练期随机化 `±15%` 伪惯量与 `±15 mm` 质心偏移。
-- 执行器基线（11.1 V / 25 kg·cm 舵机）：`kp = 40.0`、`kv = 1.0`、`forcerange = [-2.20, +2.20] N·m`、`damping = 0.10`、`frictionloss = 0.08`、`armature = 0.003`。
+- 执行器基线（11.1 V / 25 kg·cm 舵机）：`kp = 32.0`、`kv = 1.2`、`forcerange = [-2.20, +2.20] N·m`、`damping = 0.10`、`frictionloss = 0.08`、`armature = 0.003`。
 - 通信与控制延迟：`2 ~ 6` 物理步（`10 ~ 30 ms`）。
 - 后续如果搭单舵机摆臂台标定出 BAM 参数 JSON，只需在 [rospug_constants.py](../src/mjlab_microduck/rospug/robot/rospug_constants.py) 中将 `ROSPUG_BUS_SERVO_ACTUATOR` 替换为 `FrictionDRBamActuatorCfg(json_path=...)`，无需改动任何训练任务或导出脚本。
